@@ -1,0 +1,3940 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>冬冬拯救行动方案五：躲避撼地钟</title>
+  <link rel="stylesheet" href="./vendor/tailwind.css" />
+  <style>
+    :root {
+      --background: #0b111a;
+      --content: #131c2b;
+      --card: #162132;
+      --border: #26354d;
+      --foreground: #e5ecf6;
+      --muted-foreground: #94a3b8;
+      --primary: #14b8a6;
+      --primary-foreground: #042f2e;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --warning: #f59e0b;
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    input[type="range"] {
+      cursor: pointer;
+    }
+    /* 整体铺满浏览器窗口，画布占据剩余空间 */
+    #app-shell {
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    #game-main {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 220px;
+    }
+    .view-controls {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+    }
+    .view-controls button,
+    .view-controls span {
+      background: rgba(15, 23, 42, 0.78);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      padding: 3px 10px;
+      line-height: 1.3;
+    }
+    .view-controls button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .view-controls button:hover {
+      background: rgba(30, 41, 59, 0.92);
+    }
+    .view-controls span {
+      min-width: 54px;
+      text-align: center;
+      font-family: ui-monospace, Menlo, monospace;
+    }
+    .setup-bar {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 224px;
+      z-index: 5;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.86);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.38);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12px;
+      backdrop-filter: blur(4px);
+    }
+    .setup-bar.hidden {
+      display: none;
+    }
+    @media (max-width: 680px) {
+      .setup-bar {
+        right: 8px;
+        top: 44px;
+      }
+    }
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: #000000;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .intro-overlay.hidden {
+      display: none;
+    }
+    #intro-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+    .intro-audio-bar {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .intro-audio-bar button {
+      background: rgba(15, 23, 42, 0.78);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .intro-audio-bar button:hover {
+      opacity: 0.88;
+    }
+    .intro-skip-hint {
+      position: absolute;
+      right: 18px;
+      bottom: 16px;
+      z-index: 2;
+      color: rgba(148, 163, 184, 0.78);
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      pointer-events: none;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .result-card {
+      width: 100%;
+      max-width: 780px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+    }
+    .lb-dual-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 680px) {
+      .lb-dual-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    .score-hero {
+      background: var(--content);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+    }
+    .score-hero-num {
+      font-size: 26px;
+      line-height: 1.15;
+      font-weight: 800;
+      font-family: ui-monospace, Menlo, monospace;
+      color: var(--foreground);
+    }
+    .rank-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(20, 184, 166, 0.18);
+      color: #5eead4;
+      border: 1px solid rgba(45, 212, 191, 0.42);
+    }
+    .rank-pill.is-record {
+      background: rgba(245, 158, 11, 0.20);
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.50);
+    }
+    .leaderboard-box {
+      background: var(--content);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      text-align: left;
+    }
+    .lb-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 7px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .lb-list {
+      max-height: 172px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .lb-row {
+      display: grid;
+      grid-template-columns: 44px 1fr auto auto auto;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.38);
+      border: 1px solid transparent;
+    }
+    .lb-row.is-current {
+      background: rgba(20, 184, 166, 0.16);
+      border-color: rgba(45, 212, 191, 0.55);
+    }
+    .lb-rank {
+      font-family: ui-monospace, Menlo, monospace;
+      font-weight: 700;
+      color: var(--muted-foreground);
+    }
+    .lb-rank.top-1 { color: #fbbf24; }
+    .lb-rank.top-2 { color: #cbd5e1; }
+    .lb-rank.top-3 { color: #fb923c; }
+    .lb-score {
+      font-family: ui-monospace, Menlo, monospace;
+      font-weight: 700;
+      color: var(--foreground);
+    }
+    .lb-tag {
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .lb-tag.win {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+    }
+    .lb-tag.loss {
+      background: rgba(244, 63, 94, 0.16);
+      color: #fda4af;
+    }
+    .lb-meta {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted-foreground);
+      white-space: nowrap;
+    }
+    .lb-divider {
+      border-top: 1px dashed var(--border);
+      margin: 3px 0;
+    }
+    .lb-row-global {
+      display: grid;
+      grid-template-columns: 34px minmax(56px, 1fr) auto auto auto;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.38);
+      border: 1px solid transparent;
+    }
+    .lb-row-global.is-current {
+      background: rgba(20, 184, 166, 0.16);
+      border-color: rgba(45, 212, 191, 0.55);
+    }
+    .lb-player {
+      font-weight: 600;
+      color: var(--foreground);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .lb-name-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+      font-size: 11px;
+      color: var(--muted-foreground);
+    }
+    .lb-name-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      background: rgba(15, 23, 42, 0.65);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 12px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .lb-name-input:focus {
+      border-color: var(--primary);
+    }
+    .lb-live-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #10b981;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    .lb-live-dot.warn {
+      background: #f59e0b;
+    }
+    .lb-empty {
+      padding: 18px 8px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+  <div id="app-shell" class="w-full px-3 py-3 sm:px-5 sm:py-4 flex flex-col gap-3">
+    <!-- 顶部标题与状态栏 -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm shrink-0">
+          黑
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold leading-tight">冬冬拯救行动方案五：躲避撼地钟</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">俯视平面 z = 0 · 靠近冬冬至 1 次传送距离内即获救</p>
+        </div>
+      </div>
+
+      <!-- 实时数据 HUD -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
+        <div class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] flex items-center gap-1.5">
+          <span class="text-[var(--muted-foreground)]">用时</span>
+          <span id="hud-time" class="font-mono font-semibold tabular-nums">0.0s</span>
+        </div>
+        <div class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] flex items-center gap-1.5">
+          <span class="text-[var(--muted-foreground)]">距冬冬</span>
+          <span id="hud-dist" class="font-mono font-semibold tabular-nums">170.0m</span>
+        </div>
+        <div class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] flex items-center gap-1.5">
+          <span class="text-[var(--muted-foreground)]">闪现</span>
+          <span id="hud-tp-count" class="font-mono font-semibold tabular-nums">0 次</span>
+        </div>
+      </div>
+
+      <!-- 声音与流程控制 -->
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <button id="btn-bgm" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-85 transition cursor-pointer">
+          音乐：开
+        </button>
+        <button id="btn-sfx" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-85 transition cursor-pointer">
+          音效：开
+        </button>
+        <button id="btn-mute-all" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-85 transition cursor-pointer">
+          静音：关
+        </button>
+        <button id="btn-open-config" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--content)] transition cursor-pointer font-medium">
+          参数设置
+        </button>
+        <button id="btn-quick-restart" type="button" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer font-medium">
+          重开
+        </button>
+      </div>
+    </header>
+
+    <!-- 主游戏画布区域 -->
+    <main id="game-main" class="relative bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden shadow-sm">
+      <div class="canvas-wrap mx-auto">
+        <canvas id="game-canvas"></canvas>
+        <!-- 布置模式顶部引导与「开始救援」按钮 -->
+        <div id="setup-bar" class="setup-bar hidden">
+          <div id="setup-prompt" class="leading-snug font-medium"></div>
+          <button id="btn-start-rescue" type="button" disabled class="px-3.5 py-1 rounded-lg font-bold text-xs transition shrink-0 bg-slate-700 text-slate-400 cursor-not-allowed">
+            开始救援
+          </button>
+        </div>
+        <!-- 视图控制：缩放 / 全屏（只改变显示比例，不改变游戏内米制） -->
+        <div class="view-controls">
+          <button id="btn-zoom-out" type="button" title="缩小（也可用鼠标滚轮）">−</button>
+          <span id="zoom-label">100%</span>
+          <button id="btn-zoom-in" type="button" title="放大（也可用鼠标滚轮）">+</button>
+          <button id="btn-fullscreen" type="button" title="全屏 / 退出全屏">全屏</button>
+        </div>
+      </div>
+
+      <!-- 底部操作提示条 -->
+      <div class="px-4 py-2 border-t border-[var(--border)] bg-[var(--content)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span><strong class="text-[var(--foreground)]">传送：</strong>鼠标左键 / 右键 / 空格键（瞬间闪现，冷却 0.2 秒；这是唯一的移动方式）</span>
+          <span><strong class="text-[var(--foreground)]">视角：</strong>鼠标拖动平移查看 · 滚轮或右上角 +/- 缩放（行动中相机跟随小黑）</span>
+          <span><strong class="text-[var(--foreground)]">重开：</strong>R 键</span>
+        </div>
+        <div id="hud-recovery-status" class="font-medium text-[var(--foreground)]">
+          状态：等待配置开局
+        </div>
+      </div>
+
+      <!-- 1. 开局前参数设置弹窗（必须选完参数才能开始进入布置） -->
+      <div id="modal-config" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-sm overflow-y-auto">
+        <div class="w-full max-w-2xl bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl p-4 sm:p-6 my-auto">
+          <div class="flex items-start justify-between gap-3 pb-3 border-b border-[var(--border)]">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold">开局参数设置</h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+                第 1 口钟（固定于冬冬处）与后出现的 4 口钟共用以下同一套波参数；调好后点击开始，进入布置出生点与 4 口钟位置的步骤
+              </p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--content)] border border-[var(--border)] shrink-0">
+              5 钟同参 · z = 0
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 py-4 text-xs">
+            <!-- 1. 波的移动速度 -->
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="cfg-wave-speed" class="font-semibold text-[var(--foreground)]">1. 波的移动速度</label>
+                <span id="val-wave-speed" class="font-mono font-bold text-sm">10 米/秒</span>
+              </div>
+              <input id="cfg-wave-speed" type="range" min="4" max="30" step="1" value="10" class="w-full accent-[var(--primary)]" />
+              <div class="flex justify-between text-[var(--muted-foreground)]">
+                <span>4 米/秒</span>
+                <span>5 口钟统一波速</span>
+                <span>30 米/秒</span>
+              </div>
+            </div>
+
+            <!-- 2. 波的间隔（频率） -->
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="cfg-interval" class="font-semibold text-[var(--foreground)]">2. 波的间隔（频率）</label>
+                <span id="val-interval" class="font-mono font-bold text-sm">3.5 秒</span>
+              </div>
+              <input id="cfg-interval" type="range" min="1.0" max="8.0" step="0.5" value="3.5" class="w-full accent-[var(--primary)]" />
+              <div class="flex justify-between text-[var(--muted-foreground)]">
+                <span>1.0 秒（密集）</span>
+                <span>5 口钟统一出波间隔</span>
+                <span>8.0 秒</span>
+              </div>
+            </div>
+
+            <!-- 3. 最大传送距离 -->
+            <div class="sm:col-span-2 p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="cfg-tp-dist" class="font-semibold text-[var(--foreground)]">3. 最大传送距离</label>
+                <span id="val-tp-dist" class="font-mono font-bold text-sm">30 米</span>
+              </div>
+              <input id="cfg-tp-dist" type="range" min="10" max="80" step="5" value="30" class="w-full accent-[var(--primary)]" />
+              <div class="text-[var(--muted-foreground)]">
+                局内可自由闪现 ≤ 此距离的任意位置（点多远闪多远），走到距冬冬小于此值即获胜。
+              </div>
+            </div>
+
+          </div>
+
+          <!-- 弹窗底部声音设置与开始按钮 -->
+          <div class="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <button id="modal-btn-bgm" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-85 cursor-pointer">
+                背景音乐：开
+              </button>
+              <button id="modal-btn-sfx" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-85 cursor-pointer">
+                游戏音效：开
+              </button>
+            </div>
+            <button id="btn-start-game" type="button" class="px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-sm hover:opacity-90 transition cursor-pointer shadow">
+              开始（进入布置）
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 结算弹窗（胜利 / 失败） -->
+      <div id="modal-result" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
+        <div class="result-card bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl p-5 text-center space-y-3.5 my-auto">
+          <div>
+            <div id="result-badge" class="inline-flex px-3 py-1 rounded-full text-xs font-bold"></div>
+            <h2 id="result-title" class="text-xl font-bold mt-2"></h2>
+            <p id="result-desc" class="text-xs text-[var(--muted-foreground)] leading-relaxed mt-1"></p>
+          </div>
+
+          <!-- 本次得分与当前历史排名 -->
+          <div class="score-hero">
+            <div>
+              <div class="text-xs text-[var(--muted-foreground)]">本次最终得分</div>
+              <div id="result-score" class="score-hero-num mt-0.5">0 分</div>
+            </div>
+            <div class="text-right space-y-1">
+              <div><span id="result-rank" class="rank-pill">第 1 名</span></div>
+              <div id="result-best" class="text-xs font-mono text-[var(--muted-foreground)]">历史最高：0 分</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 text-xs text-left">
+            <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">存活 / 用时</div>
+              <div id="result-time" class="text-sm font-mono font-bold mt-0.5">0.0 秒</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">难度系数</div>
+              <div id="result-diff" class="text-sm font-mono font-bold mt-0.5">×1.00</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">过程表现</div>
+              <div id="result-tp" class="text-xs font-mono font-semibold mt-0.5 leading-snug">-</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">得分明细</div>
+              <div id="result-breakdown" class="text-xs font-mono mt-0.5 leading-snug text-[var(--muted-foreground)]">-</div>
+            </div>
+          </div>
+
+          <!-- 双排行榜并列展示：全球实时排行榜（前 10 名） + 本地历史最高分排行榜 -->
+          <div class="lb-dual-grid">
+            <div class="leaderboard-box">
+              <div class="lb-header">
+                <span class="font-bold text-[var(--foreground)]">全球实时排行榜（Top 10）</span>
+                <span id="result-global-status" class="text-[var(--muted-foreground)] font-mono"><span class="lb-live-dot"></span>实时连接中</span>
+              </div>
+              <div class="lb-name-bar">
+                <span>玩家名：</span>
+                <input id="global-player-name" type="text" maxlength="20" class="lb-name-input" placeholder="输入昵称（自动保存）" />
+              </div>
+              <div id="result-global-leaderboard" class="lb-list"></div>
+            </div>
+
+            <div class="leaderboard-box">
+              <div class="lb-header">
+                <span class="font-bold text-[var(--foreground)]">本地历史最高分排行榜</span>
+                <span id="result-lb-count" class="text-[var(--muted-foreground)] font-mono">共 0 局</span>
+              </div>
+              <div id="result-leaderboard" class="lb-list"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <button id="btn-retry-same" type="button" class="px-5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-xs hover:opacity-90 transition cursor-pointer">
+              再玩一次（同参数）
+            </button>
+            <button id="btn-retry-config" type="button" class="px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] font-medium text-xs hover:opacity-85 transition cursor-pointer">
+              调整参数重新开始
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 0. 8 秒开场动画层（黑底 · 点击 / 空格 / Esc 跳过直接进开始界面） -->
+      <div id="intro-overlay" class="intro-overlay">
+        <canvas id="intro-canvas"></canvas>
+        <div id="intro-audio-bar" class="intro-audio-bar">
+          <button id="intro-btn-bgm" type="button">音乐：开</button>
+          <button id="intro-btn-sfx" type="button">音效：开</button>
+          <button id="intro-btn-mute" type="button">静音：关</button>
+        </div>
+        <div class="intro-skip-hint">点击画面 / 按空格或 Esc 跳过</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 核心常数与预设数据
+    // =========================================================================
+    // 无限大世界：仅用参考视口尺寸换算 100% 缩放基准，不设任何世界边界
+    const REF_VIEW_W = 340;
+    const REF_VIEW_H = 200;
+    const MIN_SPAWN_DIST = 200; // 出生点距冬冬至少 200 米
+    const LATE_BELL_TRIGGER_DIST = 30; // 进入冬冬周围 30 米内时触发后 4 口钟出现
+    const ZOOM_MIN = 0.12;
+    const ZOOM_MAX = 8;
+    const ZOOM_STEP = 1.25;
+    const RE_SELECT_PX = 16; // 点击已放置位置重选的屏幕像素半径
+
+    const DONGDONG_POS = { x: 85, y: 0 };
+    const PLAYER_SPEED = 14;         // 小黑行走速度（米/秒）
+    const PLAYER_RADIUS = 1.6;       // 小黑碰撞半径（米）
+    const WAVE_HALF_THICK = 1.3;     // 检测波线半宽（米）
+    const HIT_PAD = PLAYER_RADIUS + WAVE_HALF_THICK; // 综合防穿透判定半宽 = 2.9m
+
+    // 后出现的 4 口钟定义（1号钟 A 固定在冬冬位置 z = 0.0m；2~5号钟高度各不相同）
+    const LATE_BELL_DEFS = [
+      { num: 2, id: 'D', z: 76.3 },
+      { num: 3, id: 'C', z: 36.4 },
+      { num: 4, id: 'E', z: -34.8 },
+      { num: 5, id: 'B', z: -105.8 }
+    ];
+
+    // 10 座候选撼地钟：前 5 座优先覆盖动漫里的 D(+76.3), C(+36.4), E(-34.8), B(-105.8) 与本平面 A(0.0)
+    const BELL_PRESETS = [
+      { id: 'D', x: -18, y: -34, z: 76.3 },
+      { id: 'C', x: 20,  y: 32,  z: 36.4 },
+      { id: 'E', x: -25, y: 36,  z: -34.8 },
+      { id: 'B', x: 42,  y: -30, z: -105.8 },
+      { id: 'A', x: 4,   y: -2,  z: 0.0 },
+      { id: 'F', x: -48, y: -12, z: 54.0 },
+      { id: 'G', x: 58,  y: 18,  z: -62.5 },
+      { id: 'H', x: 0,   y: -52, z: 91.2 },
+      { id: 'I', x: -6,  y: 52,  z: -22.0 },
+      { id: 'J', x: 68,  y: -44, z: 118.0 }
+    ];
+
+    // =========================================================================
+    // 玩家可配参数与全局游戏状态
+    // =========================================================================
+    const config = {
+      bellCount: 5,
+      interval: 3.5,
+      samePlane: false,
+      waveSpeed: 10,
+      maxTeleportDist: 30
+    };
+
+    const audioConfig = {
+      bgmEnabled: true,
+      sfxEnabled: true,
+      mutedAll: false
+    };
+
+    let nextWaveUid = 1;
+
+    const game = {
+      phase: 'config', // 'config' | 'setup' | 'playing' | 'won' | 'lost'
+      elapsed: 0,
+      player: {
+        x: DONGDONG_POS.x - MIN_SPAWN_DIST,
+        y: DONGDONG_POS.y,
+        targetX: null,
+        targetY: null,
+        facing: 0,
+        walkPhase: 0,
+        shortCooldown: 0,
+        tpCount: 0,
+        justTeleported: false
+      },
+      setup: {
+        spawn: null,                     // { x, y } | null
+        bells: [null, null, null, null], // 依次对应 2~5 号钟位置
+        selectedSlot: 0,                 // 0 = 小黑出生点，1..4 = 2~5号钟，null = 全部选完
+        warnMsg: ''
+      },
+      initialSpawnDist: MIN_SPAWN_DIST,
+      stats: {
+        safeTpCount: 0,
+        minDistToDongdong: MIN_SPAWN_DIST,
+        dodgedWaveIds: new Set()
+      },
+      bells: [],
+      lateBellsSpawned: false,
+      waves: [],
+      effects: [], // 原地残影、消散环、落点涟漪、庆祝粒子等
+      hitInfo: null,
+      mouseWorld: { x: 0, y: 0, inside: false },
+      keys: new Set(),
+      lastTime: 0
+    };
+
+    // =========================================================================
+    // 纯 Web Audio 程序合成音效与轻柔背景音乐
+    // =========================================================================
+    const SoundEngine = (() => {
+      let ctx = null;
+      let bgmTimer = null;
+      let noteIdx = 0;
+      const melody = [261.63, 293.66, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66];
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function canSfx() {
+        return !audioConfig.mutedAll && audioConfig.sfxEnabled;
+      }
+
+      function canBgm() {
+        return !audioConfig.mutedAll && audioConfig.bgmEnabled;
+      }
+
+      function playTone(freq, duration, type, volume, endFreq) {
+        try {
+          const ac = ensureCtx();
+          if (!ac) return;
+          const now = ac.currentTime;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+          }
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (_e) {}
+      }
+
+      function playBell() {
+        if (!canSfx()) return;
+        playTone(130, 0.45, 'triangle', 0.06, 95);
+        playTone(260, 0.35, 'sine', 0.03, 220);
+      }
+
+      function playIntroBellSlam() {
+        if (!canSfx()) return;
+        playTone(105, 0.72, 'triangle', 0.11, 58);
+        playTone(218, 0.55, 'sine', 0.055, 172);
+        playTone(328, 0.40, 'sine', 0.03, 285);
+      }
+
+      function playIntroComms() {
+        if (!canSfx()) return;
+        playTone(740, 0.09, 'sine', 0.055, 880);
+        setTimeout(() => {
+          if (canSfx()) playTone(987.77, 0.12, 'sine', 0.05, 1046.5);
+        }, 95);
+      }
+
+      function playTeleport() {
+        if (!canSfx()) return;
+        playTone(540, 0.16, 'sine', 0.08, 1080);
+        playTone(320, 0.14, 'triangle', 0.05, 640);
+      }
+
+      function playRecovered() {
+        if (!canSfx()) return;
+        playTone(660, 0.12, 'sine', 0.05, 880);
+      }
+
+      function playHit() {
+        if (!canSfx()) return;
+        playTone(210, 0.38, 'sawtooth', 0.11, 55);
+        playTone(145, 0.42, 'square', 0.06, 42);
+      }
+
+      function playWin() {
+        if (!canSfx()) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          setTimeout(() => playTone(n, 0.35, 'sine', 0.08, n), idx * 90);
+        });
+      }
+
+      function tickBgmNote() {
+        if (!canBgm() || (game.phase !== 'playing' && game.phase !== 'intro')) return;
+        const freq = melody[noteIdx % melody.length];
+        noteIdx += 1;
+        playTone(freq, 0.65, 'sine', 0.024, freq * 0.995);
+      }
+
+      function startBgm() {
+        stopBgm();
+        if (!canBgm()) return;
+        ensureCtx();
+        tickBgmNote();
+        bgmTimer = setInterval(tickBgmNote, 680);
+      }
+
+      function stopBgm() {
+        if (bgmTimer) {
+          clearInterval(bgmTimer);
+          bgmTimer = null;
+        }
+      }
+
+      function syncBgm() {
+        if (canBgm() && (game.phase === 'playing' || game.phase === 'intro')) {
+          if (!bgmTimer) startBgm();
+        } else {
+          stopBgm();
+        }
+      }
+
+      return {
+        ensureCtx,
+        playBell,
+        playIntroBellSlam,
+        playIntroComms,
+        playTeleport,
+        playRecovered,
+        playHit,
+        playWin,
+        startBgm,
+        stopBgm,
+        syncBgm
+      };
+    })();
+
+    // =========================================================================
+    // 核心纯逻辑函数
+    // =========================================================================
+    function makeBell(src, timer) {
+      return { num: src.num || 1, id: src.id, x: src.x, y: src.y, z: src.z, timer, chargeWarn: false };
+    }
+
+    // 开局只有 1号钟 A（z = 0），固定在冬冬位置
+    function buildBells(cfg) {
+      return [makeBell({ num: 1, id: 'A', x: DONGDONG_POS.x, y: DONGDONG_POS.y, z: 0.0 }, cfg.interval - 0.4)];
+    }
+
+    // 波扫到 1 秒印记或进入冬冬周围 30m 内时同时出现的后 4 口钟（timer 从 0 起算，按间隔一圈圈发波）
+    function spawnLateBells() {
+      return LATE_BELL_DEFS.map((def, i) => {
+        const pos = game.setup.bells[i] || BELL_PRESETS.find(b => b.id === def.id);
+        return makeBell(
+          { num: def.num, id: def.id, x: pos.x, y: pos.y, z: def.z },
+          0
+        );
+      });
+    }
+
+    // 按当前波速与波间隔为指定撼地钟预先铺满均匀分布的扩散波（与后续新发波无缝衔接）
+    function populateWavesForBell(bell, cfg) {
+      const T = cfg.interval;
+      const v = cfg.waveSpeed;
+      const curViewSpan = Math.min(600, Math.hypot(viewMetrics.width, viewMetrics.height) * 0.55 / Math.max(0.35, viewMetrics.scale));
+      const maxPlanar = Math.max(
+        Math.hypot(game.player.x - bell.x, game.player.y - bell.y),
+        Math.hypot(DONGDONG_POS.x - bell.x, DONGDONG_POS.y - bell.y),
+        Math.hypot(view.camX - bell.x, view.camY - bell.y)
+      ) + curViewSpan + Math.max(220, cfg.maxTeleportDist * 3.5);
+      const maxR3d = Math.hypot(maxPlanar, bell.z);
+
+      const preferred = ((bell.timer % T) + T) % T;
+      const shadows = game.effects.filter(e => e.type === 'afterimage' && e.life > 0);
+      const dPlayer = Math.hypot(game.player.x - bell.x, game.player.y - bell.y);
+      const absZ = Math.abs(bell.z);
+      const pEnter = Math.hypot(Math.max(0, dPlayer - HIT_PAD), bell.z);
+      const pExit = Math.hypot(dPlayer + HIT_PAD, bell.z);
+
+      function evalTau(tau) {
+        const kNearP = Math.floor((pEnter / v - tau) / T);
+        let playerSafeNow = true;
+        let playerTimeToHit = Infinity;
+        for (let k = Math.max(-1, kNearP - 2); k <= kNearP + 2; k++) {
+          const r3d = v * (tau + k * T);
+          if (k >= 0 && r3d > absZ && r3d >= pEnter && r3d <= pExit) {
+            playerSafeNow = false;
+            playerTimeToHit = 0;
+            break;
+          }
+          if (r3d < pEnter) {
+            playerTimeToHit = Math.min(playerTimeToHit, (pEnter - r3d) / v);
+          }
+        }
+
+        let shadowsSafe = true;
+        let minShadowMargin = Infinity;
+        for (const sh of shadows) {
+          const dSh = Math.hypot(sh.x - bell.x, sh.y - bell.y);
+          const sEnter = Math.hypot(Math.max(0, dSh - HIT_PAD), bell.z) - v * sh.life;
+          const sExit = Math.hypot(dSh + HIT_PAD, bell.z);
+          const kNearS = Math.floor(((sEnter + sExit) * 0.5 / v - tau) / T);
+          for (let k = Math.max(-1, kNearS - 2); k <= kNearS + 2; k++) {
+            const r3d = v * (tau + k * T);
+            if (r3d >= sEnter && r3d <= sExit) {
+              shadowsSafe = false;
+              minShadowMargin = 0;
+            } else {
+              const distToBand = r3d < sEnter ? (sEnter - r3d) : (r3d - sExit);
+              minShadowMargin = Math.min(minShadowMargin, distToBand);
+            }
+          }
+        }
+
+        const goodReaction = playerSafeNow && playerTimeToHit >= Math.min(0.9, T * 0.45);
+        return {
+          goodReaction,
+          playerSafeNow,
+          shadowsSafe,
+          playerTimeToHit,
+          minShadowMargin
+        };
+      }
+
+      let bestTau = preferred;
+      let bestScore = -Infinity;
+      const SAMPLES = 48;
+      for (let m = 0; m < SAMPLES; m++) {
+        const offsetFrac = m === 0 ? 0 : (m % 2 === 1 ? Math.ceil(m / 2) : -Math.ceil(m / 2)) / SAMPLES;
+        const tau = (((preferred / T) + offsetFrac) % 1 + 1) % 1 * T;
+        const res = evalTau(tau);
+        let score = 0;
+        if (res.goodReaction && res.shadowsSafe) {
+          score = 100000 - m * 5 + Math.min(res.playerTimeToHit, 3) * 100;
+        } else if (res.playerSafeNow && res.shadowsSafe) {
+          score = 50000 + res.playerTimeToHit * 500;
+        } else if (res.playerSafeNow) {
+          score = 10000 + res.playerTimeToHit * 500 + res.minShadowMargin * 20;
+        } else {
+          score = res.playerTimeToHit * 100;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestTau = tau;
+        }
+      }
+
+      bell.timer = bestTau;
+      bell.chargeWarn = bell.timer >= T - 0.6;
+
+      for (let k = 0; ; k++) {
+        const r3d = v * (bestTau + k * T);
+        if (r3d > maxR3d) break;
+        if (r3d <= 0.0001) continue;
+        const r2d = calcWavePlaneRadius(r3d, bell.z);
+        game.waves.push({
+          uid: ++nextWaveUid,
+          bellId: bell.id,
+          x: bell.x,
+          y: bell.y,
+          z: bell.z,
+          R3d: r3d,
+          prevR2d: r2d,
+          currR2d: r2d
+        });
+      }
+    }
+
+    function triggerLateBells() {
+      if (game.lateBellsSpawned) return;
+      game.lateBellsSpawned = true;
+      const added = spawnLateBells();
+      game.bells.push(...added);
+      for (const b of added) {
+        // 后面 4 口钟出现时，波从各自钟的位置从 0 开始逐圈向外扩散，不直接铺满屏幕
+        game.waves.push({
+          uid: ++nextWaveUid,
+          bellId: b.id,
+          x: b.x,
+          y: b.y,
+          z: b.z,
+          R3d: 0,
+          prevR2d: null,
+          currR2d: calcWavePlaneRadius(0, b.z)
+        });
+        game.effects.push({
+          type: 'ripple',
+          x: b.x,
+          y: b.y,
+          life: 0.45,
+          maxLife: 0.45
+        });
+      }
+      SoundEngine.playBell();
+    }
+
+    // 出生点距冬冬最小安全距离：至少 200 米（开局时尚未出波，出生时不在任何波范围内）
+    function getMinSpawnDist() {
+      return MIN_SPAWN_DIST;
+    }
+
+    function computeTeleportDestination(px, py, mx, my, maxDist) {
+      const dx = mx - px;
+      const dy = my - py;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 0.001) {
+        return { x: px, y: py, actualDist: 0, clamped: false };
+      }
+      let tx = mx;
+      let ty = my;
+      let clamped = false;
+      if (dist > maxDist) {
+        const scale = maxDist / dist;
+        tx = px + dx * scale;
+        ty = py + dy * scale;
+        clamped = true;
+      }
+      return {
+        x: tx,
+        y: ty,
+        actualDist: Math.hypot(tx - px, ty - py),
+        clamped
+      };
+    }
+
+    function calcWavePlaneRadius(R3d, z) {
+      const absZ = Math.abs(z);
+      if (R3d <= absZ) return null;
+      return Math.sqrt(R3d * R3d - z * z);
+    }
+
+    function checkWaveSweepCollision(px, py, wave, hitPad, instantOnly) {
+      if (wave.currR2d === null) return false;
+      const dist = Math.hypot(px - wave.x, py - wave.y);
+      if (instantOnly) {
+        return Math.abs(dist - wave.currR2d) <= hitPad;
+      }
+      const prevR = wave.prevR2d === null ? 0 : wave.prevR2d;
+      return dist >= prevR - hitPad && dist <= wave.currR2d + hitPad;
+    }
+
+    function checkLandingWaveHit(px, py, waves, hitPad) {
+      for (const wave of waves) {
+        if (wave.currR2d === null) continue;
+        const dist = Math.hypot(px - wave.x, py - wave.y);
+        if (Math.abs(dist - wave.currR2d) <= hitPad) {
+          return wave;
+        }
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 难度系数、胜负计分与本地历史排行榜存储
+    // =========================================================================
+    // 波速越快(基准10m/s)、波间隔越短(基准3.5s)、最大传送距离越小(基准30m)，难度系数越高
+    function computeDifficultyMultiplier(cfg) {
+      const speedFactor = Math.pow(Math.max(1, cfg.waveSpeed) / 10, 0.75);
+      const intervalFactor = Math.pow(3.5 / Math.max(0.5, cfg.interval), 0.75);
+      const tpFactor = Math.pow(30 / Math.max(5, cfg.maxTeleportDist), 0.75);
+      return speedFactor * intervalFactor * tpFactor;
+    }
+
+    function recordPlayProgress() {
+      if (!game.stats) return;
+      const p = game.player;
+      const distNow = Math.hypot(p.x - DONGDONG_POS.x, p.y - DONGDONG_POS.y);
+      if (distNow < game.stats.minDistToDongdong) {
+        game.stats.minDistToDongdong = distNow;
+      }
+      for (const wave of game.waves) {
+        if (wave.prePassed || wave.currR2d === null) continue;
+        if (!wave.uid) wave.uid = ++nextWaveUid;
+        const d = Math.hypot(p.x - wave.x, p.y - wave.y);
+        if (d < wave.currR2d - HIT_PAD) {
+          game.stats.dodgedWaveIds.add(wave.uid);
+        }
+      }
+    }
+
+    function computeFinalScore(won, elapsedSec, cfg) {
+      const difficultyMult = computeDifficultyMultiplier(cfg);
+      const safeTpCount = game.stats ? game.stats.safeTpCount : 0;
+      const dodgedWaves = game.stats && game.stats.dodgedWaveIds ? game.stats.dodgedWaveIds.size : 0;
+      const minDist = game.stats ? game.stats.minDistToDongdong : Math.hypot(game.player.x - DONGDONG_POS.x, game.player.y - DONGDONG_POS.y);
+      const spawnDist = Math.max(cfg.maxTeleportDist + 1, game.initialSpawnDist || MIN_SPAWN_DIST);
+      const closerDist = won
+        ? Math.max(0, spawnDist - Math.min(minDist, cfg.maxTeleportDist))
+        : Math.max(0, spawnDist - minDist);
+      const needDist = Math.max(1, spawnDist - cfg.maxTeleportDist);
+      const progressRatio = won ? 1 : Math.min(0.98, Math.max(0, closerDist / needDist));
+
+      if (won) {
+        const clearBase = 5000;
+        const speedBonus = Math.round(4000 / (1 + elapsedSec * 0.05));
+        const actionBonus = Math.min(1200, dodgedWaves * 80 + safeTpCount * 35);
+        const rawScore = clearBase + speedBonus + actionBonus;
+        const totalScore = Math.max(1, Math.round(rawScore * difficultyMult));
+        return {
+          won: true,
+          totalScore,
+          rawScore,
+          difficultyMult,
+          safeTpCount,
+          dodgedWaves,
+          closerDist,
+          breakdownText: `(通关${clearBase}+速度${speedBonus}+操作${actionBonus})×${difficultyMult.toFixed(2)}`
+        };
+      }
+
+      // 失败过程得分：按向冬冬靠近距离、躲过波数、成功传送次数、存活时间综合计算，再乘难度系数
+      const distPoints = Math.round(1800 * progressRatio) + Math.min(300, Math.round(closerDist * 1.2));
+      const wavePoints = Math.round(1200 * (1 - Math.exp(-dodgedWaves / 8)));
+      const tpPoints = Math.round(700 * (1 - Math.exp(-safeTpCount / 9)));
+      const survivePoints = Math.max(15, Math.round(500 * (1 - Math.exp(-elapsedSec / 16))));
+      const rawScore = Math.min(4200, distPoints + wavePoints + tpPoints + survivePoints);
+      const totalScore = Math.max(1, Math.round(rawScore * difficultyMult));
+
+      return {
+        won: false,
+        totalScore,
+        rawScore,
+        difficultyMult,
+        safeTpCount,
+        dodgedWaves,
+        closerDist,
+        distPoints,
+        wavePoints,
+        tpPoints,
+        survivePoints,
+        breakdownText: `(推进${distPoints}+躲波${wavePoints}+闪现${tpPoints}+存活${survivePoints})×${difficultyMult.toFixed(2)}`
+      };
+    }
+
+    const LeaderboardStore = (() => {
+      const STORAGE_KEY = 'dongdong_rescue_plan5_leaderboard_v1';
+      const MAX_RECORDS = 100;
+      let memoryFallback = [];
+
+      function sortRecords(list) {
+        return list.sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          if (a.won !== b.won) return (b.won ? 1 : 0) - (a.won ? 1 : 0);
+          if (a.elapsed !== b.elapsed) return a.elapsed - b.elapsed;
+          return a.ts - b.ts;
+        });
+      }
+
+      function load() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return memoryFallback.slice();
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return memoryFallback.slice();
+          const valid = parsed.filter(item => item && typeof item.score === 'number' && isFinite(item.score));
+          memoryFallback = sortRecords(valid).slice(0, MAX_RECORDS);
+          return memoryFallback.slice();
+        } catch (_err) {
+          return memoryFallback.slice();
+        }
+      }
+
+      function save(list) {
+        const trimmed = sortRecords(list).slice(0, MAX_RECORDS);
+        memoryFallback = trimmed;
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+        } catch (_err) {}
+        return trimmed;
+      }
+
+      function recordRun(scoreData, elapsedSec, cfg) {
+        const list = load();
+        const entry = {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          score: scoreData.totalScore,
+          won: Boolean(scoreData.won),
+          diffMult: Number(scoreData.difficultyMult.toFixed(2)),
+          waveSpeed: cfg.waveSpeed,
+          interval: cfg.interval,
+          maxTp: cfg.maxTeleportDist,
+          elapsed: Number(elapsedSec.toFixed(1)),
+          safeTp: scoreData.safeTpCount,
+          dodged: scoreData.dodgedWaves,
+          ts: Date.now()
+        };
+        const fullSorted = sortRecords([...list, entry]);
+        const exactRank = fullSorted.findIndex(item => item.id === entry.id) + 1;
+        const saved = save(fullSorted);
+        return {
+          entry,
+          rank: exactRank,
+          totalCount: saved.length,
+          bestScore: saved.length > 0 ? saved[0].score : entry.score,
+          topList: saved.slice(0, 10)
+        };
+      }
+
+      return {
+        load,
+        recordRun
+      };
+    })();
+
+    // =========================================================================
+    // Supabase 全球实时排行榜（仅使用 Publishable key，支持自动上传与实时推送刷新）
+    // =========================================================================
+    const GlobalLeaderboard = (() => {
+      const SUPABASE_URL = 'https://rmruimwrhulopglvmgfm.supabase.co';
+      const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_VdR_sWFwHmL8hB6hQjzb6Q_Qkr3BIaL';
+      const TABLE_ENDPOINT = `${SUPABASE_URL}/rest/v1/leaderboard`;
+      const REALTIME_WS_URL = `wss://rmruimwrhulopglvmgfm.supabase.co/realtime/v1/websocket?apikey=${encodeURIComponent(SUPABASE_PUBLISHABLE_KEY)}&vsn=1.0.0`;
+      const NAME_STORAGE_KEY = 'dongdong_rescue_plan5_player_name_v1';
+
+      let cachedTop10 = [];
+      let lastUploadedId = null;
+      let statusText = '实时连接中...';
+      let statusWarn = false;
+      let ws = null;
+      let hbTimer = null;
+      let reconnectTimer = null;
+      let pollTimer = null;
+      let msgRef = 1;
+      let onUpdateCallback = null;
+      let fallbackName = `小黑#${Math.floor(1000 + Math.random() * 9000)}`;
+
+      function getPlayerName() {
+        try {
+          const saved = window.localStorage.getItem(NAME_STORAGE_KEY);
+          if (saved && saved.trim()) return saved.trim().slice(0, 20);
+          window.localStorage.setItem(NAME_STORAGE_KEY, fallbackName);
+          return fallbackName;
+        } catch (_err) {
+          return fallbackName;
+        }
+      }
+
+      function setPlayerName(rawName) {
+        const clean = String(rawName || '').trim().slice(0, 20);
+        if (!clean) return getPlayerName();
+        fallbackName = clean;
+        try {
+          window.localStorage.setItem(NAME_STORAGE_KEY, clean);
+        } catch (_err) {}
+        return clean;
+      }
+
+      function notifyUI() {
+        if (typeof onUpdateCallback === 'function') {
+          onUpdateCallback({
+            top10: cachedTop10,
+            lastUploadedId,
+            statusText,
+            statusWarn
+          });
+        }
+      }
+
+      async function fetchTop10() {
+        try {
+          const query = '?select=id,player_name,score,difficulty_mult,elapsed_sec,is_win,created_at&order=score.desc,is_win.desc,elapsed_sec.asc,created_at.asc&limit=10';
+          const resp = await fetch(`${TABLE_ENDPOINT}${query}`, {
+            method: 'GET',
+            headers: {
+              'apikey': SUPABASE_PUBLISHABLE_KEY,
+              'Accept': 'application/json'
+            }
+          });
+          if (!resp.ok) {
+            const errBody = await resp.text().catch(() => '');
+            if (resp.status === 404 || errBody.includes('PGRST205') || errBody.includes('leaderboard')) {
+              statusText = '等待建表';
+              statusWarn = true;
+            } else {
+              statusText = `同步异常(${resp.status})`;
+              statusWarn = true;
+            }
+            notifyUI();
+            return cachedTop10;
+          }
+          const rows = await resp.json();
+          if (Array.isArray(rows)) {
+            cachedTop10 = rows;
+            if (statusWarn || statusText === '实时连接中...' || statusText.startsWith('同步异常') || statusText === '等待建表') {
+              statusText = ws && ws.readyState === WebSocket.OPEN ? '实时在线' : '在线同步';
+              statusWarn = false;
+            }
+            notifyUI();
+          }
+          return cachedTop10;
+        } catch (_err) {
+          statusText = '离线 / 网络不可达';
+          statusWarn = true;
+          notifyUI();
+          return cachedTop10;
+        }
+      }
+
+      async function submitRun(scoreData, elapsedSec) {
+        const playerName = getPlayerName();
+        statusText = '正在上传成绩...';
+        statusWarn = false;
+        notifyUI();
+
+        try {
+          const payload = {
+            player_name: playerName,
+            score: Math.max(0, Math.round(scoreData.totalScore)),
+            difficulty_mult: Number(scoreData.difficultyMult.toFixed(2)),
+            elapsed_sec: Number(Math.max(0, elapsedSec).toFixed(1)),
+            is_win: Boolean(scoreData.won)
+          };
+          const resp = await fetch(TABLE_ENDPOINT, {
+            method: 'POST',
+            headers: {
+              'apikey': SUPABASE_PUBLISHABLE_KEY,
+              'Content-Type': 'application/json',
+              'Prefer': 'return=representation'
+            },
+            body: JSON.stringify(payload)
+          });
+          if (!resp.ok) {
+            const errBody = await resp.text().catch(() => '');
+            if (resp.status === 404 || errBody.includes('PGRST205') || errBody.includes('leaderboard')) {
+              statusText = '等待建表';
+            } else {
+              statusText = `上传失败(${resp.status})`;
+            }
+            statusWarn = true;
+            notifyUI();
+            return;
+          }
+          const inserted = await resp.json().catch(() => null);
+          if (Array.isArray(inserted) && inserted[0] && inserted[0].id !== undefined) {
+            lastUploadedId = inserted[0].id;
+          }
+          statusText = '已上传 · 实时在线';
+          statusWarn = false;
+          await fetchTop10();
+        } catch (_err) {
+          statusText = '上传失败（网络异常）';
+          statusWarn = true;
+          notifyUI();
+        }
+      }
+
+      function connectRealtime() {
+        if (typeof WebSocket === 'undefined') return;
+        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+
+        try {
+          ws = new WebSocket(REALTIME_WS_URL);
+        } catch (_err) {
+          return;
+        }
+
+        ws.addEventListener('open', () => {
+          const joinRef = String(msgRef++);
+          const joinMsg = {
+            topic: 'realtime:public:leaderboard',
+            event: 'phx_join',
+            payload: {
+              config: {
+                broadcast: { ack: false, self: false },
+                presence: { key: '' },
+                postgres_changes: [
+                  { event: '*', schema: 'public', table: 'leaderboard' }
+                ]
+              }
+            },
+            ref: joinRef,
+            join_ref: joinRef
+          };
+          try {
+            ws.send(JSON.stringify(joinMsg));
+          } catch (_err) {}
+
+          if (hbTimer) clearInterval(hbTimer);
+          hbTimer = setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              try {
+                ws.send(JSON.stringify({
+                  topic: 'phoenix',
+                  event: 'heartbeat',
+                  payload: {},
+                  ref: String(msgRef++)
+                }));
+              } catch (_err) {}
+            }
+          }, 25000);
+
+          fetchTop10();
+        });
+
+        ws.addEventListener('message', (evt) => {
+          try {
+            const msg = JSON.parse(evt.data);
+            if (!msg) return;
+            if (msg.event === 'postgres_changes' || msg.event === 'INSERT' || msg.event === 'UPDATE' || msg.event === 'DELETE') {
+              fetchTop10();
+            }
+          } catch (_err) {}
+        });
+
+        ws.addEventListener('close', () => {
+          if (hbTimer) {
+            clearInterval(hbTimer);
+            hbTimer = null;
+          }
+          if (reconnectTimer) clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(connectRealtime, 5000);
+        });
+
+        ws.addEventListener('error', () => {
+          try {
+            ws.close();
+          } catch (_err) {}
+        });
+      }
+
+      function startLiveSync(callback) {
+        onUpdateCallback = callback;
+        connectRealtime();
+        fetchTop10();
+        if (!pollTimer) {
+          pollTimer = setInterval(() => {
+            const modalEl = document.getElementById('modal-result');
+            if (modalEl && !modalEl.classList.contains('hidden') && document.visibilityState !== 'hidden') {
+              fetchTop10();
+            }
+          }, 4000);
+        }
+      }
+
+      return {
+        getPlayerName,
+        setPlayerName,
+        fetchTop10,
+        submitRun,
+        startLiveSync,
+        getState: () => ({ top10: cachedTop10, lastUploadedId, statusText, statusWarn })
+      };
+    })();
+
+    // =========================================================================
+    // Canvas 与坐标系转换
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx2d = canvas.getContext('2d', { alpha: false });
+    const elZoomLabel = document.getElementById('zoom-label');
+    let lastZoomLabelStr = '100%';
+    const canvasRect = { left: 0, top: 0, width: 880, height: 600 };
+    let viewMetrics = { width: 880, height: 600, baseScale: 4, scale: 4, offsetX: 440, offsetY: 300 };
+    // 无限画布视图与镜头状态：支持拖动平移、滚轮缩放、行动中自动跟随小黑
+    const view = { zoom: 1, camX: DONGDONG_POS.x, camY: DONGDONG_POS.y, mouseSX: 0, mouseSY: 0, manualPan: false };
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      canvasRect.left = rect.left;
+      canvasRect.top = rect.top;
+      canvasRect.width = rect.width;
+      canvasRect.height = rect.height;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(300, Math.floor(rect.width));
+      const h = Math.max(220, Math.floor(rect.height));
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const baseScale = Math.min(w / REF_VIEW_W, h / REF_VIEW_H);
+      viewMetrics.width = w;
+      viewMetrics.height = h;
+      viewMetrics.baseScale = baseScale;
+      viewMetrics.scale = baseScale * view.zoom;
+      viewMetrics.offsetX = w * 0.5;
+      viewMetrics.offsetY = h * 0.5;
+      if (game.phase === 'playing' && !view.manualPan) {
+        updateCamera(null);
+      }
+    }
+
+    // 行动进行中且未手动拖离时，相机平滑跟随小黑（无地图边界限制）
+    function updateCamera(dt) {
+      if (game.phase !== 'playing' || view.manualPan) return;
+      const tx = game.player.x;
+      const ty = game.player.y;
+      const k = dt === null ? 1 : 1 - Math.exp(-dt * 12);
+      view.camX += (tx - view.camX) * k;
+      view.camY += (ty - view.camY) * k;
+    }
+
+    function setZoom(z, anchorSX, anchorSY) {
+      const hasAnchor = typeof anchorSX === 'number' && typeof anchorSY === 'number';
+      const ax = hasAnchor ? anchorSX : viewMetrics.offsetX;
+      const ay = hasAnchor ? anchorSY : viewMetrics.offsetY;
+      const worldBeforeX = (ax - viewMetrics.offsetX) / viewMetrics.scale + view.camX;
+      const worldBeforeY = (ay - viewMetrics.offsetY) / viewMetrics.scale + view.camY;
+
+      view.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+      viewMetrics.scale = viewMetrics.baseScale * view.zoom;
+
+      if (game.phase === 'playing' && !view.manualPan) {
+        updateCamera(null);
+      } else {
+        view.camX = worldBeforeX - (ax - viewMetrics.offsetX) / viewMetrics.scale;
+        view.camY = worldBeforeY - (ay - viewMetrics.offsetY) / viewMetrics.scale;
+      }
+
+      const zoomStr = `${Math.round(view.zoom * 100)}%`;
+      if (elZoomLabel && zoomStr !== lastZoomLabelStr) {
+        lastZoomLabelStr = zoomStr;
+        elZoomLabel.textContent = zoomStr;
+      }
+    }
+
+    function worldToScreen(wx, wy) {
+      return {
+        x: viewMetrics.offsetX + (wx - view.camX) * viewMetrics.scale,
+        y: viewMetrics.offsetY + (wy - view.camY) * viewMetrics.scale
+      };
+    }
+
+    function screenToWorld(sx, sy) {
+      return {
+        x: (sx - viewMetrics.offsetX) / viewMetrics.scale + view.camX,
+        y: (sy - viewMetrics.offsetY) / viewMetrics.scale + view.camY
+      };
+    }
+
+    const PALETTE_LIGHT = {
+      bg: '#f4f7f5',
+      grid: 'rgba(15, 23, 42, 0.07)',
+      axis: 'rgba(15, 23, 42, 0.16)',
+      text: '#0f172a',
+      muted: '#475569',
+      catFill: '#111827',
+      catStroke: '#0f766e',
+      catEye: '#fde047',
+      dongColor: '#ea580c',
+      rescueRing: 'rgba(234, 88, 12, 0.65)',
+      tpCircle: 'rgba(13, 148, 136, 0.42)',
+      tpPreview: '#0d9488',
+      wavePlane: '#e11d48',
+      waveAbove: '#0284c7',
+      waveBelow: '#7c3aed',
+      wavePlaneStroke: '#e3355b',
+      waveAboveStroke: '#1c8fca',
+      waveBelowStroke: '#884def',
+      bellCore: '#334155',
+      recovery: '#d97706'
+    };
+
+    const PALETTE_DARK = {
+      bg: '#0c131d',
+      grid: 'rgba(148, 163, 184, 0.10)',
+      axis: 'rgba(148, 163, 184, 0.22)',
+      text: '#e2e8f0',
+      muted: '#94a3b8',
+      catFill: '#05070b',
+      catStroke: '#38bdf8',
+      catEye: '#fde047',
+      dongColor: '#fb923c',
+      rescueRing: 'rgba(251, 146, 60, 0.72)',
+      tpCircle: 'rgba(45, 212, 191, 0.42)',
+      tpPreview: '#2dd4bf',
+      wavePlane: '#fb7185',
+      waveAbove: '#38bdf8',
+      waveBelow: '#c084fc',
+      wavePlaneStroke: '#de6578',
+      waveAboveStroke: '#33a8dc',
+      waveBelowStroke: '#aa76df',
+      bellCore: '#cbd5e1',
+      recovery: '#f59e0b'
+    };
+
+    const GRID_STEPS = [20, 50, 100, 200, 500, 1000, 2000, 5000];
+    const SCALE_BAR_METERS = [5, 10, 20, 50, 100, 200, 500];
+    // 复用波纹批次缓冲，每帧零对象分配（按 [cx, cy, rPx, ...] 扁平存储）
+    const waveBatchPlane = [];
+    const waveBatchAbove = [];
+    const waveBatchBelow = [];
+
+    function getCanvasPalette() {
+      return document.documentElement.classList.contains('light') ? PALETTE_LIGHT : PALETTE_DARK;
+    }
+
+    // =========================================================================
+    // 游戏主流程控制
+    // =========================================================================
+    function getNextEmptySlot() {
+      if (!game.setup.spawn) return 0;
+      for (let i = 0; i < LATE_BELL_DEFS.length; i++) {
+        if (!game.setup.bells[i]) return i + 1;
+      }
+      return null;
+    }
+
+    function isSetupComplete() {
+      return getNextEmptySlot() === null;
+    }
+
+    // 进入布置模式：先选小黑出生点，再依次选后出现的 4 口钟位置，波尚未出现
+    function enterSetupMode() {
+      game.elapsed = 0;
+      game.hitInfo = null;
+      game.waves = [];
+      game.effects = [];
+      game.bells = buildBells(config);
+      game.lateBellsSpawned = false;
+      game.setup = {
+        spawn: null,
+        bells: [null, null, null, null],
+        selectedSlot: 0,
+        warnMsg: ''
+      };
+      game.phase = 'setup';
+
+      // 初始视角对准冬冬，并自动缩放到能看清 ≥200m 最小出生圈，方便直接点选或继续拖移缩放
+      view.manualPan = true;
+      view.camX = DONGDONG_POS.x;
+      view.camY = DONGDONG_POS.y;
+      const minR = getMinSpawnDist(config);
+      const fitScale = Math.min(viewMetrics.width, viewMetrics.height) / (minR * 2.5);
+      const fitZoom = Math.min(1, Math.max(ZOOM_MIN, fitScale / viewMetrics.baseScale));
+      setZoom(fitZoom);
+
+      updateSetupUI();
+      updateHud();
+      SoundEngine.syncBgm();
+      renderScene();
+    }
+
+    // 布置完成后点击「开始救援」正式开局（或用已布置好的点位重开本局）
+    function startRescueFromSetup() {
+      if (!isSetupComplete()) {
+        enterSetupMode();
+        return;
+      }
+      const sp = game.setup.spawn;
+      game.elapsed = 0;
+      game.hitInfo = null;
+      game.waves = [];
+      game.effects = [];
+      game.bells = buildBells(config);
+      game.lateBellsSpawned = false;
+      game.initialSpawnDist = Math.hypot(sp.x - DONGDONG_POS.x, sp.y - DONGDONG_POS.y);
+      game.player = {
+        x: sp.x,
+        y: sp.y,
+        targetX: null,
+        targetY: null,
+        facing: Math.atan2(DONGDONG_POS.y - sp.y, DONGDONG_POS.x - sp.x),
+        walkPhase: 0,
+        shortCooldown: 0,
+        tpCount: 0,
+        justTeleported: false
+      };
+      game.phase = 'playing';
+      // 开局即按设定的波速与间隔提前铺满第 1 口钟的均匀扩散波
+      for (const b of game.bells) {
+        populateWavesForBell(b, config);
+      }
+      game.stats = {
+        safeTpCount: 0,
+        minDistToDongdong: game.initialSpawnDist,
+        dodgedWaveIds: new Set()
+      };
+      for (const w of game.waves) {
+        if (w.currR2d !== null && Math.hypot(sp.x - w.x, sp.y - w.y) < w.currR2d) {
+          w.prePassed = true;
+        }
+      }
+      view.manualPan = false;
+      if (view.zoom < 0.8) {
+        setZoom(1);
+      }
+      updateCamera(null);
+      refreshMouseWorld();
+      updateSetupUI();
+      updateHud();
+      SoundEngine.syncBgm();
+      renderScene();
+    }
+
+    function resetMatch(enterSetup) {
+      if (enterSetup) {
+        enterSetupMode();
+        return;
+      }
+      game.elapsed = 0;
+      game.hitInfo = null;
+      game.waves = [];
+      game.effects = [];
+      game.bells = buildBells(config);
+      game.lateBellsSpawned = false;
+      game.phase = 'config';
+      view.manualPan = true;
+      view.camX = DONGDONG_POS.x;
+      view.camY = DONGDONG_POS.y;
+      setZoom(1);
+      updateSetupUI();
+      updateHud();
+      SoundEngine.syncBgm();
+    }
+
+    function executeTeleport(fromMouseClick) {
+      if (game.phase !== 'playing') return;
+      const p = game.player;
+      if (p.shortCooldown > 0) return;
+
+      const targetWorld = (fromMouseClick || game.mouseWorld.inside)
+        ? game.mouseWorld
+        : { x: p.x + Math.cos(p.facing) * config.maxTeleportDist, y: p.y + Math.sin(p.facing) * config.maxTeleportDist };
+
+      const dest = computeTeleportDestination(p.x, p.y, targetWorld.x, targetWorld.y, config.maxTeleportDist);
+      if (dest.actualDist < 0.2) return;
+
+      const oldX = p.x;
+      const oldY = p.y;
+      const oldFacing = p.facing;
+
+      // 极短的原地消失 + 落点出现特效（无起终点连线，不产生移动延迟）
+      game.effects.push({
+        type: 'afterimage',
+        x: oldX,
+        y: oldY,
+        facing: oldFacing,
+        life: 1.0,
+        maxLife: 1.0,
+        hitWaveIds: new Set()
+      });
+      game.effects.push({
+        type: 'vanish',
+        x: oldX,
+        y: oldY,
+        life: 0.18,
+        maxLife: 0.18
+      });
+      game.effects.push({
+        type: 'ripple',
+        x: dest.x,
+        y: dest.y,
+        life: 0.22,
+        maxLife: 0.22
+      });
+
+      // 当帧直接变成落点坐标，没有任何中间移动过程，相机恢复跟随小黑
+      p.facing = Math.atan2(dest.y - oldY, dest.x - oldX);
+      p.x = dest.x;
+      p.y = dest.y;
+      p.targetX = null;
+      p.targetY = null;
+      p.tpCount += 1;
+      p.justTeleported = true;
+      view.manualPan = false;
+
+      p.shortCooldown = 0.2; // 固定传送冷却 0.2 秒
+      SoundEngine.playTeleport();
+
+      // 途中不检测碰撞，当帧立即只检测落点是否在波的圆环上
+      const hitWave = checkLandingWaveHit(p.x, p.y, game.waves, HIT_PAD);
+      if (hitWave) {
+        triggerLoss(hitWave);
+        updateHud();
+        renderScene();
+        return;
+      }
+
+      if (game.stats) {
+        game.stats.safeTpCount += 1;
+      }
+      recordPlayProgress();
+
+      // 条件二：进入冬冬周围 30 米内时，不管有没有扫到影子，剩下 4 口钟同时出现
+      const distAfterTp = Math.hypot(p.x - DONGDONG_POS.x, p.y - DONGDONG_POS.y);
+      if (!game.lateBellsSpawned && distAfterTp <= LATE_BELL_TRIGGER_DIST) {
+        triggerLateBells();
+      }
+
+      // 若落点已进入冬冬救援圈内，当帧直接获胜
+      if (distAfterTp < config.maxTeleportDist) {
+        triggerWin();
+        updateHud();
+        renderScene();
+        return;
+      }
+
+      updateHud();
+      renderScene();
+    }
+
+    function triggerWin() {
+      game.phase = 'won';
+      SoundEngine.syncBgm();
+      SoundEngine.playWin();
+
+      for (let i = 0; i < 24; i++) {
+        const ang = (Math.PI * 2 * i) / 24;
+        const spd = 12 + Math.random() * 18;
+        game.effects.push({
+          type: 'spark',
+          x: DONGDONG_POS.x,
+          y: DONGDONG_POS.y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 0.9,
+          maxLife: 0.9
+        });
+      }
+
+      const scoreData = computeFinalScore(true, game.elapsed, config);
+      const lbResult = LeaderboardStore.recordRun(scoreData, game.elapsed, config);
+      showResultModal(true, scoreData, lbResult);
+      GlobalLeaderboard.submitRun(scoreData, game.elapsed);
+    }
+
+    function triggerLoss(wave, markPos) {
+      game.phase = 'lost';
+      game.hitInfo = {
+        x: markPos ? markPos.x : game.player.x,
+        y: markPos ? markPos.y : game.player.y,
+        hitShadow: !!markPos,
+        bellId: wave.bellId,
+        bellZ: wave.z
+      };
+      SoundEngine.syncBgm();
+      SoundEngine.playHit();
+      const scoreData = computeFinalScore(false, game.elapsed, config);
+      const lbResult = LeaderboardStore.recordRun(scoreData, game.elapsed, config);
+      showResultModal(false, scoreData, lbResult);
+      GlobalLeaderboard.submitRun(scoreData, game.elapsed);
+    }
+
+    function stepSimulation(dt) {
+      if (game.phase !== 'playing') {
+        updateEffects(dt);
+        return;
+      }
+
+      game.elapsed += dt;
+      const p = game.player;
+
+      if (p.shortCooldown > 0) {
+        p.shortCooldown = Math.max(0, p.shortCooldown - dt);
+      }
+
+      // 条件二：小黑进入冬冬周围 30 米内时，剩下 4 口钟同时出现（同时用掉免失败机会）
+      const distToDongdongNow = Math.hypot(p.x - DONGDONG_POS.x, p.y - DONGDONG_POS.y);
+      if (!game.lateBellsSpawned && distToDongdongNow <= LATE_BELL_TRIGGER_DIST) {
+        triggerLateBells();
+      }
+
+      for (const bell of game.bells) {
+        bell.timer += dt;
+        bell.chargeWarn = bell.timer >= config.interval - 0.6;
+        if (bell.timer >= config.interval) {
+          bell.timer -= config.interval;
+          bell.chargeWarn = false;
+          game.waves.push({
+            uid: ++nextWaveUid,
+            bellId: bell.id,
+            x: bell.x,
+            y: bell.y,
+            z: bell.z,
+            R3d: 0,
+            prevR2d: null,
+            currR2d: calcWavePlaneRadius(0, bell.z)
+          });
+          SoundEngine.playBell();
+        }
+      }
+
+      // 波向外扩散，超出当前可视画面与有效交互范围很远的旧波原地清理，不无限堆积
+      const viewHalfDiagWorld = Math.hypot(viewMetrics.width, viewMetrics.height) * 0.5 / Math.max(0.05, viewMetrics.scale);
+      const keepPlayerPad = Math.max(260, config.maxTeleportDist * 4);
+      const waveCount = game.waves.length;
+      for (let wi = 0; wi < waveCount; wi++) {
+        const wave = game.waves[wi];
+        if (!wave.uid) wave.uid = ++nextWaveUid;
+        wave.prevR2d = wave.currR2d;
+        wave.R3d += config.waveSpeed * dt;
+        wave.currR2d = calcWavePlaneRadius(wave.R3d, wave.z);
+
+        if (wave.prevR2d === null && wave.currR2d !== null && Math.abs(wave.z) > 0.1) {
+          game.effects.push({
+            type: 'emerge',
+            x: wave.x,
+            y: wave.y,
+            z: wave.z,
+            life: 0.45,
+            maxLife: 0.45
+          });
+        }
+
+        // 3. 波直接扫到小黑本体：不管之前扫没扫到过影子，直接算失败
+        const playerHit = checkWaveSweepCollision(p.x, p.y, wave, HIT_PAD, p.justTeleported);
+        if (playerHit) {
+          p.justTeleported = false;
+          triggerLoss(wave);
+          return;
+        }
+
+        // 1 & 2. 检查波扫到小黑留下的 1 秒影子/印记（同一道波扫过同一个印记只计一次）
+        for (const eff of game.effects) {
+          if (eff.type !== 'afterimage' || eff.life <= 0) continue;
+          if (!eff.hitWaveIds) eff.hitWaveIds = new Set();
+          if (eff.hitWaveIds.has(wave.uid)) continue;
+
+          if (checkWaveSweepCollision(eff.x, eff.y, wave, HIT_PAD, false)) {
+            eff.hitWaveIds.add(wave.uid);
+            if (!game.lateBellsSpawned) {
+              // 第一次波扫到影子/印记：不算失败，只触发剩下 4 口钟同时出现
+              triggerLateBells();
+            } else {
+              // 第二次波再扫到影子/印记（或 4 口钟已因靠近冬冬出现后再扫到影子）：直接算失败
+              p.justTeleported = false;
+              triggerLoss(wave, eff);
+              return;
+            }
+          }
+        }
+      }
+
+      // 原地紧缩清理超出画面很远与有效交互范围的旧波（设硬上限防止缩放到极小时堆积成百上千道波）
+      const maxViewKeep = Math.min(850, viewHalfDiagWorld + 80);
+      let writeWaveIdx = 0;
+      const totalAfterSpawn = game.waves.length;
+      for (let wi = 0; wi < totalAfterSpawn; wi++) {
+        const wave = game.waves[wi];
+        if (wave.currR2d !== null) {
+          const dCam = Math.hypot(view.camX - wave.x, view.camY - wave.y);
+          if (wave.currR2d > dCam + maxViewKeep || wave.currR2d > 1100) {
+            const dPl = Math.hypot(p.x - wave.x, p.y - wave.y);
+            const dDd = Math.hypot(DONGDONG_POS.x - wave.x, DONGDONG_POS.y - wave.y);
+            if (wave.currR2d > dPl + keepPlayerPad && wave.currR2d > dDd + 220) {
+              continue;
+            }
+          }
+        }
+        game.waves[writeWaveIdx++] = wave;
+      }
+      game.waves.length = writeWaveIdx;
+
+      p.justTeleported = false;
+      recordPlayProgress();
+
+      const distToDongdong = Math.hypot(p.x - DONGDONG_POS.x, p.y - DONGDONG_POS.y);
+      if (distToDongdong < config.maxTeleportDist) {
+        triggerWin();
+        return;
+      }
+
+      updateEffects(dt);
+      updateHud();
+    }
+
+    function updateEffects(dt) {
+      let writeIdx = 0;
+      const len = game.effects.length;
+      for (let i = 0; i < len; i++) {
+        const eff = game.effects[i];
+        eff.life -= dt;
+        if (eff.life <= 0) continue;
+        if (eff.type === 'spark') {
+          eff.x += eff.vx * dt;
+          eff.y += eff.vy * dt;
+        }
+        game.effects[writeIdx++] = eff;
+      }
+      game.effects.length = writeIdx;
+    }
+
+    // =========================================================================
+    // 2D 俯视手绘风格渲染
+    // =========================================================================
+    function drawCatSilhouette(x, y, radiusPx, facing, walkPhase, alpha, pal) {
+      ctx2d.save();
+      ctx2d.translate(x, y);
+      ctx2d.globalAlpha = alpha;
+
+      const wag = Math.sin(walkPhase) * 0.35;
+      ctx2d.save();
+      ctx2d.rotate(facing + Math.PI + wag);
+      ctx2d.strokeStyle = pal.catFill;
+      ctx2d.lineWidth = Math.max(2.5, radiusPx * 0.32);
+      ctx2d.lineCap = 'round';
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, 0);
+      ctx2d.quadraticCurveTo(radiusPx * 0.9, -radiusPx * 0.6, radiusPx * 1.35, -radiusPx * 0.15);
+      ctx2d.stroke();
+      ctx2d.restore();
+
+      if (viewMetrics.scale >= 1.0) {
+        ctx2d.shadowColor = pal.catStroke;
+        ctx2d.shadowBlur = 8;
+      }
+
+      ctx2d.fillStyle = pal.catFill;
+      ctx2d.strokeStyle = pal.catStroke;
+      ctx2d.lineWidth = 1.6;
+      ctx2d.beginPath();
+      ctx2d.arc(0, 0, radiusPx, 0, Math.PI * 2);
+      ctx2d.fill();
+      ctx2d.stroke();
+
+      ctx2d.shadowBlur = 0;
+      const earBaseY = -radiusPx * 0.45;
+      const earTipY = -radiusPx * 1.48;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-radiusPx * 0.85, earBaseY);
+      ctx2d.lineTo(-radiusPx * 0.92, earTipY);
+      ctx2d.lineTo(-radiusPx * 0.22, -radiusPx * 0.78);
+      ctx2d.closePath();
+      ctx2d.fill();
+      ctx2d.stroke();
+
+      ctx2d.beginPath();
+      ctx2d.moveTo(radiusPx * 0.85, earBaseY);
+      ctx2d.lineTo(radiusPx * 0.92, earTipY);
+      ctx2d.lineTo(radiusPx * 0.22, -radiusPx * 0.78);
+      ctx2d.closePath();
+      ctx2d.fill();
+      ctx2d.stroke();
+
+      ctx2d.fillStyle = pal.catEye;
+      ctx2d.beginPath();
+      ctx2d.ellipse(-radiusPx * 0.34, -radiusPx * 0.08, radiusPx * 0.16, radiusPx * 0.22, 0, 0, Math.PI * 2);
+      ctx2d.ellipse(radiusPx * 0.34, -radiusPx * 0.08, radiusPx * 0.16, radiusPx * 0.22, 0, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      ctx2d.restore();
+    }
+
+    // 查找屏幕像素位置是否点中已放置的出生点(0)或 2~5号钟(1..4)（内联换算，零对象分配）
+    function findPlacedSlotAtScreen(sx, sy) {
+      let bestSlot = null;
+      let bestDist = RE_SELECT_PX;
+      const { offsetX, offsetY, scale } = viewMetrics;
+      const camX = view.camX;
+      const camY = view.camY;
+      if (game.setup.spawn) {
+        const spX = offsetX + (game.setup.spawn.x - camX) * scale;
+        const spY = offsetY + (game.setup.spawn.y - camY) * scale;
+        const d = Math.hypot(sx - spX, sy - spY);
+        if (d <= bestDist) {
+          bestDist = d;
+          bestSlot = 0;
+        }
+      }
+      for (let i = 0; i < LATE_BELL_DEFS.length; i++) {
+        const b = game.setup.bells[i];
+        if (!b) continue;
+        const bsX = offsetX + (b.x - camX) * scale;
+        const bsY = offsetY + (b.y - camY) * scale;
+        const d = Math.hypot(sx - bsX, sy - bsY);
+        if (d <= bestDist) {
+          bestDist = d;
+          bestSlot = i + 1;
+        }
+      }
+      return bestSlot;
+    }
+
+    function circleIntersectsView(cx, cy, rPx, width, height, pad) {
+      const clX = cx < 0 ? 0 : (cx > width ? width : cx);
+      const clY = cy < 0 ? 0 : (cy > height ? height : cy);
+      const minD = Math.hypot(cx - clX, cy - clY);
+      if (rPx + pad < minD) return false;
+      const maxD = Math.hypot(
+        Math.max(Math.abs(cx), Math.abs(cx - width)),
+        Math.max(Math.abs(cy), Math.abs(cy - height))
+      );
+      return rPx - pad <= maxD;
+    }
+
+    function appendVisibleRingArc(ctx, cx, cy, rPx, width, height) {
+      if (rPx <= Math.max(width, height) * 1.4 || (cx >= 0 && cx <= width && cy >= 0 && cy <= height)) {
+        ctx.moveTo(cx + rPx, cy);
+        ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+        return;
+      }
+      const refAng = Math.atan2(height * 0.5 - cy, width * 0.5 - cx);
+      const d0 = Math.atan2(Math.sin(Math.atan2(-cy, -cx) - refAng), Math.cos(Math.atan2(-cy, -cx) - refAng));
+      const d1 = Math.atan2(Math.sin(Math.atan2(-cy, width - cx) - refAng), Math.cos(Math.atan2(-cy, width - cx) - refAng));
+      const d2 = Math.atan2(Math.sin(Math.atan2(height - cy, -cx) - refAng), Math.cos(Math.atan2(height - cy, -cx) - refAng));
+      const d3 = Math.atan2(Math.sin(Math.atan2(height - cy, width - cx) - refAng), Math.cos(Math.atan2(height - cy, width - cx) - refAng));
+      const minDelta = Math.min(d0, d1, d2, d3);
+      const maxDelta = Math.max(d0, d1, d2, d3);
+      const a0 = refAng + minDelta - 0.05;
+      const a1 = refAng + maxDelta + 0.05;
+      ctx.moveTo(cx + Math.cos(a0) * rPx, cy + Math.sin(a0) * rPx);
+      ctx.arc(cx, cy, rPx, a0, a1);
+    }
+
+    function strokeWaveBatch(batch, color, width, height, scale) {
+      const len = batch.length;
+      if (len === 0) return;
+      ctx2d.strokeStyle = color;
+      ctx2d.lineWidth = scale < 0.7 ? 1.25 : 2;
+      ctx2d.beginPath();
+      for (let i = 0; i < len; i += 3) {
+        appendVisibleRingArc(ctx2d, batch[i], batch[i + 1], batch[i + 2], width, height);
+      }
+      ctx2d.stroke();
+    }
+
+    function drawBellMarkerAt(bx, by, num, id, z, timer, chargeWarn, scale, pal, isHoverReselect) {
+      const isFixedFirst = num === 1;
+      const worldX = isFixedFirst ? DONGDONG_POS.x : bx;
+      const worldY = isFixedFirst ? DONGDONG_POS.y : by;
+      const bsX = viewMetrics.offsetX + (worldX - view.camX) * scale;
+      const bsY = viewMetrics.offsetY + (worldY - view.camY) * scale;
+      const { width, height } = viewMetrics;
+
+      // 视口裁剪：屏幕外物体不绘制
+      if (bsX + 70 < 0 || bsX - 70 > width || bsY + 70 < 0 || bsY - 70 > height) {
+        return;
+      }
+
+      if (chargeWarn && game.phase === 'playing') {
+        const remain = Math.max(0, config.interval - timer);
+        const warnR = 6 + remain * 18;
+        ctx2d.save();
+        ctx2d.strokeStyle = pal.wavePlane;
+        ctx2d.globalAlpha = 0.65;
+        ctx2d.lineWidth = 1.5;
+        ctx2d.beginPath();
+        ctx2d.arc(bsX, bsY, warnR, 0, Math.PI * 2);
+        ctx2d.stroke();
+        ctx2d.restore();
+      }
+
+      const color = z > 0 ? pal.waveAbove : z < 0 ? pal.waveBelow : pal.wavePlane;
+
+      ctx2d.save();
+      if (isHoverReselect) {
+        ctx2d.setLineDash([3, 3]);
+        ctx2d.strokeStyle = pal.tpPreview;
+        ctx2d.lineWidth = 2;
+        ctx2d.beginPath();
+        ctx2d.arc(bsX, bsY, 15, 0, Math.PI * 2);
+        ctx2d.stroke();
+        ctx2d.setLineDash([]);
+      }
+
+      // 1号钟与冬冬在世界坐标与屏幕坐标完全同心（0偏移，任意缩放/平移均严格压在冬冬中心点）
+      const badgeR = isFixedFirst ? 7.2 : 8;
+      ctx2d.fillStyle = color;
+      ctx2d.beginPath();
+      ctx2d.arc(bsX, bsY, badgeR, 0, Math.PI * 2);
+      ctx2d.fill();
+      ctx2d.strokeStyle = pal.bg;
+      ctx2d.lineWidth = 1.4;
+      ctx2d.stroke();
+
+      ctx2d.fillStyle = '#0f172a';
+      ctx2d.font = 'bold 10px sans-serif';
+      ctx2d.textAlign = 'center';
+      ctx2d.textBaseline = 'middle';
+      ctx2d.fillText(String(num), bsX, bsY);
+
+      ctx2d.textBaseline = 'alphabetic';
+      ctx2d.fillStyle = isHoverReselect ? pal.tpPreview : pal.muted;
+      ctx2d.font = 'bold 11px sans-serif';
+      const zTag = z === 0 ? '0m' : `${z > 0 ? '+' : ''}${z}m`;
+      const ddCoreR = Math.max(10.5, 2.2 * scale);
+      const labelY = isFixedFirst ? bsY + ddCoreR + 13 : bsY - 12;
+      ctx2d.fillText(`${num}号·${id}(${zTag})`, bsX, labelY);
+      if (isHoverReselect) {
+        ctx2d.fillStyle = pal.tpPreview;
+        ctx2d.fillText('点击重选', bsX, bsY + 20);
+      }
+      ctx2d.restore();
+    }
+
+    function renderScene() {
+      const pal = getCanvasPalette();
+      const { width, height, scale, offsetX, offsetY } = viewMetrics;
+      const camX = view.camX;
+      const camY = view.camY;
+
+      ctx2d.fillStyle = pal.bg;
+      ctx2d.fillRect(0, 0, width, height);
+
+      // 无限大网格：内联坐标换算并合并为单次路径批量绘制（零临时对象分配）
+      const wLeft = (0 - offsetX) / scale + camX;
+      const wRight = (width - offsetX) / scale + camX;
+      const wTop = (0 - offsetY) / scale + camY;
+      const wBottom = (height - offsetY) / scale + camY;
+
+      let gridStep = 5000;
+      for (let i = 0; i < GRID_STEPS.length; i++) {
+        if (GRID_STEPS[i] * scale >= 24) {
+          gridStep = GRID_STEPS[i];
+          break;
+        }
+      }
+      const startGX = Math.floor(wLeft / gridStep) * gridStep;
+      const startGY = Math.floor(wTop / gridStep) * gridStep;
+
+      ctx2d.lineWidth = 1;
+      ctx2d.strokeStyle = pal.grid;
+      ctx2d.beginPath();
+      for (let gx = startGX; gx <= wRight; gx += gridStep) {
+        if (gx === 0) continue;
+        const sx = offsetX + (gx - camX) * scale;
+        ctx2d.moveTo(sx, 0);
+        ctx2d.lineTo(sx, height);
+      }
+      for (let gy = startGY; gy <= wBottom; gy += gridStep) {
+        if (gy === 0) continue;
+        const sy = offsetY + (gy - camY) * scale;
+        ctx2d.moveTo(0, sy);
+        ctx2d.lineTo(width, sy);
+      }
+      ctx2d.stroke();
+
+      const axisX = offsetX + (0 - camX) * scale;
+      const axisY = offsetY + (0 - camY) * scale;
+      if ((axisX >= 0 && axisX <= width) || (axisY >= 0 && axisY <= height)) {
+        ctx2d.strokeStyle = pal.axis;
+        ctx2d.beginPath();
+        if (axisX >= 0 && axisX <= width) {
+          ctx2d.moveTo(axisX, 0);
+          ctx2d.lineTo(axisX, height);
+        }
+        if (axisY >= 0 && axisY <= height) {
+          ctx2d.moveTo(0, axisY);
+          ctx2d.lineTo(width, axisY);
+        }
+        ctx2d.stroke();
+      }
+
+      const ddX = offsetX + (DONGDONG_POS.x - camX) * scale;
+      const ddY = offsetY + (DONGDONG_POS.y - camY) * scale;
+      const winRadiusPx = config.maxTeleportDist * scale;
+
+      // 布置模式下绘制小黑出生点最小安全距离圈（仅当与视口相交时绘制）
+      if (game.phase === 'setup') {
+        const minSpawnR = getMinSpawnDist(config);
+        const minSpawnPx = minSpawnR * scale;
+        if (circleIntersectsView(ddX, ddY, minSpawnPx, width, height, 24)) {
+          ctx2d.save();
+          ctx2d.setLineDash([7, 6]);
+          const activeSpawnStep = game.setup.selectedSlot === 0;
+          ctx2d.strokeStyle = activeSpawnStep ? 'rgba(245, 158, 11, 0.72)' : 'rgba(148, 163, 184, 0.28)';
+          ctx2d.lineWidth = activeSpawnStep ? 1.8 : 1.2;
+          ctx2d.beginPath();
+          appendVisibleRingArc(ctx2d, ddX, ddY, minSpawnPx, width, height);
+          ctx2d.stroke();
+          ctx2d.setLineDash([]);
+          const topLabelY = ddY - minSpawnPx - 8;
+          if (ddX >= -180 && ddX <= width + 180 && topLabelY >= -20 && topLabelY <= height + 20) {
+            ctx2d.fillStyle = activeSpawnStep ? pal.recovery : pal.muted;
+            ctx2d.font = 'bold 11px sans-serif';
+            ctx2d.textAlign = 'center';
+            ctx2d.fillText(`出生点须在此圈外 (≥ ${Math.ceil(minSpawnR)}m，且不在波范围内)`, ddX, topLabelY);
+          }
+          ctx2d.restore();
+        }
+      }
+
+      // 冬冬救援圈与本体（严格按视口裁剪，中心与 1 号钟严格同一点）
+      if (circleIntersectsView(ddX, ddY, winRadiusPx, width, height, 24)) {
+        ctx2d.save();
+        ctx2d.setLineDash([6, 5]);
+        ctx2d.strokeStyle = pal.rescueRing;
+        ctx2d.lineWidth = 1.6;
+        ctx2d.beginPath();
+        appendVisibleRingArc(ctx2d, ddX, ddY, winRadiusPx, width, height);
+        ctx2d.stroke();
+        ctx2d.setLineDash([]);
+        const ringLabelY = ddY + winRadiusPx + 14;
+        if (ddX >= -120 && ddX <= width + 120 && ringLabelY >= -16 && ringLabelY <= height + 16) {
+          ctx2d.fillStyle = pal.dongColor;
+          ctx2d.font = '11px sans-serif';
+          ctx2d.textAlign = 'center';
+          ctx2d.fillText(`救援圈 (< ${config.maxTeleportDist}m)`, ddX, ringLabelY);
+        }
+        ctx2d.restore();
+      }
+
+      const ddCoreR = Math.max(10.5, 2.2 * scale);
+      if (ddX + ddCoreR + 36 >= 0 && ddX - ddCoreR - 36 <= width && ddY + ddCoreR + 36 >= 0 && ddY - ddCoreR - 36 <= height) {
+        ctx2d.save();
+        const pulse = 1 + Math.sin(performance.now() * 0.004) * 0.14;
+        ctx2d.fillStyle = 'rgba(251, 146, 60, 0.18)';
+        ctx2d.beginPath();
+        ctx2d.arc(ddX, ddY, Math.max(16, ddCoreR + 5) * pulse, 0, Math.PI * 2);
+        ctx2d.fill();
+
+        ctx2d.fillStyle = pal.dongColor;
+        ctx2d.beginPath();
+        ctx2d.arc(ddX, ddY, ddCoreR, 0, Math.PI * 2);
+        ctx2d.fill();
+        ctx2d.strokeStyle = '#fff7ed';
+        ctx2d.lineWidth = 1.8;
+        ctx2d.stroke();
+
+        ctx2d.fillStyle = pal.text;
+        ctx2d.font = 'bold 12px sans-serif';
+        ctx2d.textAlign = 'center';
+        ctx2d.fillText('冬冬', ddX, ddY - ddCoreR - 5);
+        ctx2d.restore();
+      }
+
+      const hoveredSlot = (game.phase === 'setup' && game.mouseWorld.inside && !pointer.dragging)
+        ? findPlacedSlotAtScreen(view.mouseSX, view.mouseSY)
+        : null;
+
+      if (game.phase === 'setup') {
+        // 1号钟固定在冬冬位置
+        for (let i = 0; i < game.bells.length; i++) {
+          const bell = game.bells[i];
+          drawBellMarkerAt(bell.x, bell.y, bell.num || 1, bell.id, bell.z, bell.timer, false, scale, pal, false);
+        }
+        // 已选定的 2~5 号钟（直接传参，不每帧新建对象）
+        for (let i = 0; i < LATE_BELL_DEFS.length; i++) {
+          const pos = game.setup.bells[i];
+          if (!pos) continue;
+          const def = LATE_BELL_DEFS[i];
+          drawBellMarkerAt(pos.x, pos.y, def.num, def.id, def.z, 0, false, scale, pal, hoveredSlot === i + 1);
+        }
+      } else {
+        for (let i = 0; i < game.bells.length; i++) {
+          const bell = game.bells[i];
+          drawBellMarkerAt(bell.x, bell.y, bell.num || 1, bell.id, bell.z, bell.timer, bell.chargeWarn, scale, pal, false);
+        }
+      }
+
+      // 波纹视口裁剪 + 按颜色批量合并路径绘制（去除高开销全屏高斯模糊，零临时对象分配）
+      waveBatchPlane.length = 0;
+      waveBatchAbove.length = 0;
+      waveBatchBelow.length = 0;
+
+      for (let wi = 0; wi < game.waves.length; wi++) {
+        const wave = game.waves[wi];
+        const wsX = offsetX + (wave.x - camX) * scale;
+        const wsY = offsetY + (wave.y - camY) * scale;
+
+        if (wave.currR2d === null) {
+          if (wsX + 40 < 0 || wsX - 40 > width || wsY + 40 < 0 || wsY - 40 > height) continue;
+          const absZ = Math.abs(wave.z);
+          const progress = Math.min(1, wave.R3d / absZ);
+          const previewRadiusPx = Math.max(4, (1 - progress) * 26);
+          const secLeft = Math.max(0, (absZ - wave.R3d) / config.waveSpeed);
+          const waveColor = wave.z > 0 ? pal.waveAbove : pal.waveBelow;
+
+          ctx2d.save();
+          ctx2d.setLineDash([4, 4]);
+          ctx2d.strokeStyle = waveColor;
+          ctx2d.globalAlpha = 0.45 + progress * 0.45;
+          ctx2d.lineWidth = 1.6;
+          ctx2d.beginPath();
+          ctx2d.arc(wsX, wsY, previewRadiusPx, 0, Math.PI * 2);
+          ctx2d.stroke();
+          ctx2d.setLineDash([]);
+
+          ctx2d.fillStyle = waveColor;
+          ctx2d.font = '11px sans-serif';
+          ctx2d.textAlign = 'center';
+          ctx2d.fillText(`${secLeft.toFixed(1)}s抵面`, wsX, wsY + 18);
+          ctx2d.restore();
+        } else {
+          const rPx = wave.currR2d * scale;
+          if (!circleIntersectsView(wsX, wsY, rPx, width, height, 6)) continue;
+
+          if (wave.z === 0) {
+            waveBatchPlane.push(wsX, wsY, rPx);
+          } else if (wave.z > 0) {
+            waveBatchAbove.push(wsX, wsY, rPx);
+          } else {
+            waveBatchBelow.push(wsX, wsY, rPx);
+          }
+        }
+      }
+
+      strokeWaveBatch(waveBatchPlane, pal.wavePlaneStroke, width, height, scale);
+      strokeWaveBatch(waveBatchAbove, pal.waveAboveStroke, width, height, scale);
+      strokeWaveBatch(waveBatchBelow, pal.waveBelowStroke, width, height, scale);
+
+      for (let ei = 0; ei < game.effects.length; ei++) {
+        const eff = game.effects[ei];
+        const esX = offsetX + (eff.x - camX) * scale;
+        const esY = offsetY + (eff.y - camY) * scale;
+        if (esX + 40 < 0 || esX - 40 > width || esY + 40 < 0 || esY - 40 > height) continue;
+
+        const ratio = eff.life / eff.maxLife;
+        if (eff.type === 'afterimage') {
+          drawCatSilhouette(esX, esY, Math.max(6, PLAYER_RADIUS * 2.3 * scale), eff.facing, 0, ratio * 0.45, pal);
+        } else if (eff.type === 'vanish') {
+          const rad = Math.max(2, ratio * 18);
+          ctx2d.save();
+          ctx2d.strokeStyle = pal.tpPreview;
+          ctx2d.globalAlpha = ratio * 0.85;
+          ctx2d.lineWidth = 2;
+          ctx2d.beginPath();
+          ctx2d.arc(esX, esY, rad, 0, Math.PI * 2);
+          ctx2d.stroke();
+          ctx2d.restore();
+        } else if (eff.type === 'ripple' || eff.type === 'emerge') {
+          const rad = (1 - ratio) * 24 + 4;
+          ctx2d.save();
+          ctx2d.strokeStyle = eff.type === 'ripple' ? pal.tpPreview : (eff.z > 0 ? pal.waveAbove : pal.waveBelow);
+          ctx2d.globalAlpha = ratio * 0.85;
+          ctx2d.lineWidth = 2;
+          ctx2d.beginPath();
+          ctx2d.arc(esX, esY, rad, 0, Math.PI * 2);
+          ctx2d.stroke();
+          ctx2d.restore();
+        } else if (eff.type === 'spark') {
+          ctx2d.save();
+          ctx2d.fillStyle = pal.dongColor;
+          ctx2d.globalAlpha = ratio;
+          ctx2d.beginPath();
+          ctx2d.arc(esX, esY, 3.2 * ratio + 1, 0, Math.PI * 2);
+          ctx2d.fill();
+          ctx2d.restore();
+        }
+      }
+
+      const p = game.player;
+      const maxTpPx = config.maxTeleportDist * scale;
+      const catRadiusPx = Math.max(6.5, PLAYER_RADIUS * 2.3 * scale);
+
+      if (game.phase === 'setup') {
+        if (game.setup.spawn) {
+          const spX = offsetX + (game.setup.spawn.x - camX) * scale;
+          const spY = offsetY + (game.setup.spawn.y - camY) * scale;
+          const spFacing = Math.atan2(DONGDONG_POS.y - game.setup.spawn.y, DONGDONG_POS.x - game.setup.spawn.x);
+
+          if (circleIntersectsView(spX, spY, maxTpPx, width, height, 6)) {
+            ctx2d.save();
+            ctx2d.setLineDash([5, 5]);
+            ctx2d.strokeStyle = pal.tpCircle;
+            ctx2d.lineWidth = 1.2;
+            ctx2d.beginPath();
+            appendVisibleRingArc(ctx2d, spX, spY, maxTpPx, width, height);
+            ctx2d.stroke();
+            ctx2d.restore();
+          }
+
+          if (spX + catRadiusPx + 60 >= 0 && spX - catRadiusPx - 60 <= width && spY + catRadiusPx + 30 >= 0 && spY - catRadiusPx - 30 <= height) {
+            drawCatSilhouette(spX, spY, catRadiusPx, spFacing, 0, 1, pal);
+
+            ctx2d.save();
+            if (hoveredSlot === 0) {
+              ctx2d.setLineDash([3, 3]);
+              ctx2d.strokeStyle = pal.tpPreview;
+              ctx2d.lineWidth = 2;
+              ctx2d.beginPath();
+              ctx2d.arc(spX, spY, catRadiusPx + 8, 0, Math.PI * 2);
+              ctx2d.stroke();
+              ctx2d.setLineDash([]);
+            }
+            ctx2d.fillStyle = hoveredSlot === 0 ? pal.tpPreview : pal.text;
+            ctx2d.font = 'bold 11px sans-serif';
+            ctx2d.textAlign = 'center';
+            ctx2d.fillText(hoveredSlot === 0 ? '小黑出生点（点击重选）' : '小黑出生点', spX, spY + catRadiusPx + 14);
+            ctx2d.restore();
+          }
+        }
+
+        // 布置模式鼠标跟随预览
+        if (game.mouseWorld.inside && !pointer.dragging && hoveredSlot === null && game.setup.selectedSlot !== null) {
+          const mw = game.mouseWorld;
+          const msX = offsetX + (mw.x - camX) * scale;
+          const msY = offsetY + (mw.y - camY) * scale;
+          const slot = game.setup.selectedSlot;
+
+          if (slot === 0) {
+            const dist = Math.hypot(mw.x - DONGDONG_POS.x, mw.y - DONGDONG_POS.y);
+            const minR = getMinSpawnDist(config);
+            const valid = dist >= minR;
+            const face = Math.atan2(DONGDONG_POS.y - mw.y, DONGDONG_POS.x - mw.x);
+
+            drawCatSilhouette(msX, msY, catRadiusPx, face, 0, valid ? 0.6 : 0.3, pal);
+            ctx2d.save();
+            ctx2d.setLineDash([4, 4]);
+            ctx2d.strokeStyle = valid ? pal.tpPreview : pal.recovery;
+            ctx2d.lineWidth = 1.6;
+            ctx2d.beginPath();
+            ctx2d.arc(msX, msY, catRadiusPx + 5, 0, Math.PI * 2);
+            ctx2d.stroke();
+            ctx2d.setLineDash([]);
+            ctx2d.fillStyle = valid ? pal.tpPreview : pal.recovery;
+            ctx2d.font = 'bold 11px sans-serif';
+            ctx2d.textAlign = 'left';
+            const txt = valid
+              ? `点击设出生点 · 距冬冬 ${dist.toFixed(1)}m`
+              : `距冬冬 ${dist.toFixed(1)}m（需 ≥ ${Math.ceil(minR)}m）`;
+            ctx2d.fillText(txt, msX + catRadiusPx + 10, msY - 4);
+            ctx2d.restore();
+          } else {
+            const def = LATE_BELL_DEFS[slot - 1];
+            const bColor = def.z > 0 ? pal.waveAbove : pal.waveBelow;
+
+            ctx2d.save();
+            ctx2d.globalAlpha = 0.85;
+            ctx2d.fillStyle = bColor;
+            ctx2d.beginPath();
+            ctx2d.arc(msX, msY, 8, 0, Math.PI * 2);
+            ctx2d.fill();
+            ctx2d.fillStyle = '#0f172a';
+            ctx2d.font = 'bold 10px sans-serif';
+            ctx2d.textAlign = 'center';
+            ctx2d.textBaseline = 'middle';
+            ctx2d.fillText(String(def.num), msX, msY + 0.5);
+
+            ctx2d.textBaseline = 'alphabetic';
+            ctx2d.fillStyle = bColor;
+            ctx2d.font = 'bold 11px sans-serif';
+            ctx2d.textAlign = 'left';
+            const zTag = `${def.z > 0 ? '+' : ''}${def.z}m`;
+            ctx2d.fillText(`点击放 ${def.num}号钟 ${def.id} (${zTag})`, msX + 12, msY - 4);
+            ctx2d.restore();
+          }
+        }
+      } else {
+        const psX = offsetX + (p.x - camX) * scale;
+        const psY = offsetY + (p.y - camY) * scale;
+
+        if (circleIntersectsView(psX, psY, maxTpPx, width, height, 6)) {
+          ctx2d.save();
+          ctx2d.setLineDash([5, 5]);
+          ctx2d.strokeStyle = pal.tpCircle;
+          ctx2d.lineWidth = 1.2;
+          ctx2d.beginPath();
+          appendVisibleRingArc(ctx2d, psX, psY, maxTpPx, width, height);
+          ctx2d.stroke();
+          ctx2d.restore();
+        }
+
+        if (game.mouseWorld.inside && game.phase === 'playing' && !pointer.dragging) {
+          const dest = computeTeleportDestination(p.x, p.y, game.mouseWorld.x, game.mouseWorld.y, config.maxTeleportDist);
+          if (dest.actualDist >= 0.4) {
+            const dsX = offsetX + (dest.x - camX) * scale;
+            const dsY = offsetY + (dest.y - camY) * scale;
+            ctx2d.save();
+            ctx2d.setLineDash([3, 4]);
+            ctx2d.strokeStyle = pal.tpPreview;
+            ctx2d.globalAlpha = 0.78;
+            ctx2d.lineWidth = 1.5;
+            ctx2d.beginPath();
+            ctx2d.moveTo(psX, psY);
+            ctx2d.lineTo(dsX, dsY);
+            ctx2d.stroke();
+            ctx2d.setLineDash([]);
+
+            ctx2d.beginPath();
+            ctx2d.arc(dsX, dsY, 6, 0, Math.PI * 2);
+            ctx2d.stroke();
+
+            ctx2d.fillStyle = pal.tpPreview;
+            ctx2d.font = 'bold 11px sans-serif';
+            ctx2d.textAlign = 'left';
+            const distLabel = `闪现 ${dest.actualDist.toFixed(1)}m`;
+            ctx2d.fillText(distLabel, dsX + 9, dsY - 6);
+            ctx2d.restore();
+          }
+        }
+
+        if (psX + catRadiusPx + 36 >= 0 && psX - catRadiusPx - 36 <= width && psY + catRadiusPx + 36 >= 0 && psY - catRadiusPx - 36 <= height) {
+          drawCatSilhouette(psX, psY, catRadiusPx, p.facing, p.walkPhase, 1, pal);
+
+          ctx2d.save();
+          ctx2d.fillStyle = pal.text;
+          ctx2d.font = 'bold 11px sans-serif';
+          ctx2d.textAlign = 'center';
+          ctx2d.fillText('小黑', psX, psY + catRadiusPx + 14);
+          ctx2d.restore();
+        }
+      }
+
+      if (game.hitInfo) {
+        const hsX = offsetX + (game.hitInfo.x - camX) * scale;
+        const hsY = offsetY + (game.hitInfo.y - camY) * scale;
+        if (hsX + 24 >= 0 && hsX - 24 <= width && hsY + 24 >= 0 && hsY - 24 <= height) {
+          ctx2d.save();
+          ctx2d.strokeStyle = pal.wavePlane;
+          ctx2d.lineWidth = 3;
+          ctx2d.beginPath();
+          ctx2d.arc(hsX, hsY, 18, 0, Math.PI * 2);
+          ctx2d.stroke();
+          ctx2d.restore();
+        }
+      }
+
+      let barMeters = 500;
+      if (20 * scale >= 32 && 20 * scale <= 160) {
+        barMeters = 20;
+      } else {
+        for (let i = 0; i < SCALE_BAR_METERS.length; i++) {
+          if (SCALE_BAR_METERS[i] * scale >= 45) {
+            barMeters = SCALE_BAR_METERS[i];
+            break;
+          }
+        }
+      }
+      const barLen = barMeters * scale;
+      ctx2d.save();
+      ctx2d.strokeStyle = pal.muted;
+      ctx2d.lineWidth = 2;
+      ctx2d.beginPath();
+      ctx2d.moveTo(16, height - 16);
+      ctx2d.lineTo(16 + barLen, height - 16);
+      ctx2d.moveTo(16, height - 20);
+      ctx2d.lineTo(16, height - 12);
+      ctx2d.moveTo(16 + barLen, height - 20);
+      ctx2d.lineTo(16 + barLen, height - 12);
+      ctx2d.stroke();
+      ctx2d.fillStyle = pal.muted;
+      ctx2d.font = '11px sans-serif';
+      ctx2d.textAlign = 'left';
+      ctx2d.fillText(`${barMeters} 米`, 16, height - 24);
+      ctx2d.restore();
+    }
+
+    // =========================================================================
+    // UI 同步与事件绑定
+    // =========================================================================
+    const elHudTime = document.getElementById('hud-time');
+    const elHudDist = document.getElementById('hud-dist');
+    const elHudTpCount = document.getElementById('hud-tp-count');
+    const elHudRecovery = document.getElementById('hud-recovery-status');
+
+    const elModalConfig = document.getElementById('modal-config');
+    const elModalResult = document.getElementById('modal-result');
+    const elSetupBar = document.getElementById('setup-bar');
+    const elSetupPrompt = document.getElementById('setup-prompt');
+    const elBtnStartRescue = document.getElementById('btn-start-rescue');
+
+    const pointer = {
+      down: false,
+      button: 0,
+      downSX: 0,
+      downSY: 0,
+      lastSX: 0,
+      lastSY: 0,
+      dragging: false
+    };
+
+    function updateSetupUI() {
+      if (game.phase !== 'setup') {
+        elSetupBar.classList.add('hidden');
+        return;
+      }
+      elSetupBar.classList.remove('hidden');
+
+      const slot = game.setup.selectedSlot;
+      const minR = Math.ceil(getMinSpawnDist(config));
+      let msg = '';
+      if (slot === 0) {
+        msg = `第 1 步：点击选择小黑出生点（距冬冬 ≥ ${minR}m 且在波范围外；可拖动平移、滚轮缩放）`;
+      } else if (slot >= 1 && slot <= 4) {
+        const def = LATE_BELL_DEFS[slot - 1];
+        const zStr = `${def.z > 0 ? '+' : ''}${def.z}m`;
+        msg = `第 ${slot + 1} 步：点击选择 ${def.num}号撼地钟 ${def.id} 的位置（高度 ${zStr}；1号钟固定在冬冬处 · 点已放位置可重选）`;
+      } else {
+        msg = '布置完成：点已放标记可重新选择位置，确认后点右侧「开始救援」正式开始';
+      }
+      if (game.setup.warnMsg) {
+        msg = `⚠ ${game.setup.warnMsg}`;
+      }
+      elSetupPrompt.textContent = msg;
+
+      const ready = isSetupComplete();
+      elBtnStartRescue.disabled = !ready;
+      elBtnStartRescue.className = ready
+        ? 'px-3.5 py-1 rounded-lg font-bold text-xs transition shrink-0 bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer shadow'
+        : 'px-3.5 py-1 rounded-lg font-bold text-xs transition shrink-0 bg-slate-700 text-slate-400 cursor-not-allowed';
+    }
+
+    const hudCache = { time: '', dist: '', tp: '', status: '' };
+
+    function updateHud() {
+      const timeStr = `${game.elapsed.toFixed(1)}s`;
+      if (hudCache.time !== timeStr) {
+        hudCache.time = timeStr;
+        elHudTime.textContent = timeStr;
+      }
+
+      let distStr = '--';
+      if (game.phase === 'setup') {
+        if (game.setup.spawn) {
+          const d = Math.hypot(game.setup.spawn.x - DONGDONG_POS.x, game.setup.spawn.y - DONGDONG_POS.y);
+          distStr = `${d.toFixed(1)}m`;
+        }
+      } else {
+        const dist = Math.hypot(game.player.x - DONGDONG_POS.x, game.player.y - DONGDONG_POS.y);
+        distStr = `${dist.toFixed(1)}m`;
+      }
+      if (hudCache.dist !== distStr) {
+        hudCache.dist = distStr;
+        elHudDist.textContent = distStr;
+      }
+
+      const tpStr = `${game.player.tpCount} 次`;
+      if (hudCache.tp !== tpStr) {
+        hudCache.tp = tpStr;
+        elHudTpCount.textContent = tpStr;
+      }
+
+      let statusStr = '状态：行动中 · 仅可闪现移动';
+      if (game.phase === 'config') {
+        statusStr = '状态：请先完成参数配置';
+      } else if (game.phase === 'setup') {
+        statusStr = isSetupComplete()
+          ? '状态：布置完成 · 等待点击「开始救援」'
+          : '状态：布置模式 · 拖动平移 / 滚轮缩放 / 点击选位';
+      } else if (game.phase === 'won') {
+        statusStr = '状态：冬冬已安全获救！';
+      } else if (game.phase === 'lost') {
+        statusStr = '状态：被检测波扫中，任务失败';
+      }
+      if (hudCache.status !== statusStr) {
+        hudCache.status = statusStr;
+        elHudRecovery.textContent = statusStr;
+      }
+    }
+
+    function refreshAudioButtons() {
+      const bgmTxt = `音乐：${audioConfig.bgmEnabled ? '开' : '关'}`;
+      const sfxTxt = `音效：${audioConfig.sfxEnabled ? '开' : '关'}`;
+      const muteTxt = `静音：${audioConfig.mutedAll ? '开' : '关'}`;
+      document.getElementById('btn-bgm').textContent = bgmTxt;
+      document.getElementById('btn-sfx').textContent = sfxTxt;
+      document.getElementById('btn-mute-all').textContent = muteTxt;
+      document.getElementById('modal-btn-bgm').textContent = `背景音乐：${audioConfig.bgmEnabled ? '开' : '关'}`;
+      document.getElementById('modal-btn-sfx').textContent = `游戏音效：${audioConfig.sfxEnabled ? '开' : '关'}`;
+      const ibBgm = document.getElementById('intro-btn-bgm');
+      const ibSfx = document.getElementById('intro-btn-sfx');
+      const ibMute = document.getElementById('intro-btn-mute');
+      if (ibBgm) ibBgm.textContent = bgmTxt;
+      if (ibSfx) ibSfx.textContent = sfxTxt;
+      if (ibMute) ibMute.textContent = muteTxt;
+      SoundEngine.syncBgm();
+    }
+
+    function refreshConfigUI() {
+      document.getElementById('val-interval').textContent = `${config.interval.toFixed(1)} 秒`;
+      document.getElementById('val-wave-speed').textContent = `${config.waveSpeed} 米/秒`;
+      document.getElementById('val-tp-dist').textContent = `${config.maxTeleportDist} 米`;
+    }
+
+    function renderLeaderboardRow(item, rankNum, currentId) {
+      const isCurrent = item.id === currentId;
+      const rankClass = rankNum === 1 ? 'top-1' : rankNum === 2 ? 'top-2' : rankNum === 3 ? 'top-3' : '';
+      const row = document.createElement('div');
+      row.className = `lb-row${isCurrent ? ' is-current' : ''}`;
+
+      const elRank = document.createElement('span');
+      elRank.className = `lb-rank ${rankClass}`;
+      elRank.textContent = `#${rankNum}`;
+
+      const elScore = document.createElement('span');
+      elScore.className = 'lb-score';
+      elScore.textContent = `${item.score.toLocaleString('zh-CN')} 分${isCurrent ? ' · 本次' : ''}`;
+
+      const elTag = document.createElement('span');
+      elTag.className = `lb-tag ${item.won ? 'win' : 'loss'}`;
+      elTag.textContent = item.won ? '成功' : '失败';
+
+      const elDiff = document.createElement('span');
+      elDiff.className = 'lb-meta';
+      elDiff.textContent = `难度×${Number(item.diffMult || 1).toFixed(2)}`;
+
+      const elTime = document.createElement('span');
+      elTime.className = 'lb-meta';
+      elTime.textContent = `${Number(item.elapsed || 0).toFixed(1)}s`;
+
+      row.append(elRank, elScore, elTag, elDiff, elTime);
+      return row;
+    }
+
+    function renderGlobalLeaderboardRow(item, rankNum, uploadedId) {
+      const isCurrent = uploadedId !== null && item.id === uploadedId;
+      const rankClass = rankNum === 1 ? 'top-1' : rankNum === 2 ? 'top-2' : rankNum === 3 ? 'top-3' : '';
+      const row = document.createElement('div');
+      row.className = `lb-row-global${isCurrent ? ' is-current' : ''}`;
+
+      const elRank = document.createElement('span');
+      elRank.className = `lb-rank ${rankClass}`;
+      elRank.textContent = `#${rankNum}`;
+
+      const elPlayer = document.createElement('span');
+      elPlayer.className = 'lb-player';
+      elPlayer.title = item.player_name || '匿名小黑';
+      elPlayer.textContent = `${item.player_name || '匿名小黑'}${isCurrent ? ' · 本次' : ''}`;
+
+      const elScore = document.createElement('span');
+      elScore.className = 'lb-score';
+      elScore.textContent = `${Number(item.score || 0).toLocaleString('zh-CN')}`;
+
+      const elTag = document.createElement('span');
+      elTag.className = `lb-tag ${item.is_win ? 'win' : 'loss'}`;
+      elTag.textContent = item.is_win ? '成功' : '失败';
+
+      const elMeta = document.createElement('span');
+      elMeta.className = 'lb-meta';
+      elMeta.textContent = `×${Number(item.difficulty_mult || 1).toFixed(2)} · ${Number(item.elapsed_sec || 0).toFixed(1)}s`;
+
+      row.append(elRank, elPlayer, elScore, elTag, elMeta);
+      return row;
+    }
+
+    function refreshGlobalLeaderboardUI(state) {
+      const elStatus = document.getElementById('result-global-status');
+      const elList = document.getElementById('result-global-leaderboard');
+      if (!elStatus || !elList) return;
+
+      elStatus.innerHTML = '';
+      const dot = document.createElement('span');
+      dot.className = `lb-live-dot${state.statusWarn ? ' warn' : ''}`;
+      elStatus.appendChild(dot);
+      elStatus.appendChild(document.createTextNode(state.statusText || '实时在线'));
+
+      elList.innerHTML = '';
+      if (!state.top10 || state.top10.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'lb-empty';
+        empty.textContent = state.statusText === '等待建表'
+          ? '尚未在 Supabase 创建 leaderboard 表，执行建表 SQL 后即可自动上传并实时显示全球前 10 名'
+          : '暂无全球排行记录，完成一局即可上榜！';
+        elList.appendChild(empty);
+        return;
+      }
+
+      state.top10.forEach((item, idx) => {
+        elList.appendChild(renderGlobalLeaderboardRow(item, idx + 1, state.lastUploadedId));
+      });
+    }
+
+    const elGlobalNameInput = document.getElementById('global-player-name');
+    if (elGlobalNameInput) {
+      elGlobalNameInput.value = GlobalLeaderboard.getPlayerName();
+      elGlobalNameInput.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') {
+          elGlobalNameInput.blur();
+        }
+      });
+      elGlobalNameInput.addEventListener('keyup', (e) => e.stopPropagation());
+      const syncName = () => {
+        elGlobalNameInput.value = GlobalLeaderboard.setPlayerName(elGlobalNameInput.value);
+      };
+      elGlobalNameInput.addEventListener('change', syncName);
+      elGlobalNameInput.addEventListener('blur', syncName);
+    }
+    GlobalLeaderboard.startLiveSync(refreshGlobalLeaderboardUI);
+
+    function showResultModal(won, scoreData, lbResult) {
+      const badge = document.getElementById('result-badge');
+      const title = document.getElementById('result-title');
+      const desc = document.getElementById('result-desc');
+
+      if (won) {
+        badge.textContent = '救援成功';
+        badge.className = 'inline-flex px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
+        title.textContent = '冬冬已成功救出！';
+        desc.textContent = `你成功躲开了所有撼地钟检测波，抵达了距冬冬不足 ${config.maxTeleportDist} 米的救援范围内。`;
+      } else {
+        badge.textContent = '任务失败';
+        badge.className = 'inline-flex px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40';
+        title.textContent = game.hitInfo && game.hitInfo.hitShadow
+          ? '留下的印记再次被检测波扫中了'
+          : '小黑被检测波扫中了';
+        const zTxt = game.hitInfo && game.hitInfo.bellZ !== 0
+          ? `（高度 ${game.hitInfo.bellZ > 0 ? '+' : ''}${game.hitInfo.bellZ} 米）`
+          : '（同平面）';
+        desc.textContent = `命中来源：撼地钟 ${game.hitInfo ? game.hitInfo.bellId : ''}${zTxt}。本次过程表现已折算得分并计入排行榜！`;
+      }
+
+      document.getElementById('result-score').textContent = `${scoreData.totalScore.toLocaleString('zh-CN')} 分`;
+      document.getElementById('result-time').textContent = `${game.elapsed.toFixed(1)} 秒`;
+      document.getElementById('result-diff').textContent = `×${scoreData.difficultyMult.toFixed(2)}（速${config.waveSpeed}·隔${config.interval.toFixed(1)}s·距${config.maxTeleportDist}m）`;
+      document.getElementById('result-tp').textContent = `闪现 ${scoreData.safeTpCount} 次 · 躲波 ${scoreData.dodgedWaves} 道 · 推进 ${Math.round(scoreData.closerDist)}m`;
+      document.getElementById('result-breakdown').textContent = scoreData.breakdownText;
+
+      const elRank = document.getElementById('result-rank');
+      if (lbResult.rank === 1) {
+        elRank.className = 'rank-pill is-record';
+        elRank.textContent = lbResult.totalCount > 1 ? '新纪录 · 第 1 名' : '历史第 1 名';
+      } else {
+        elRank.className = 'rank-pill';
+        elRank.textContent = `本次排名：第 ${lbResult.rank} 名`;
+      }
+      document.getElementById('result-best').textContent = `历史最高：${lbResult.bestScore.toLocaleString('zh-CN')} 分`;
+      document.getElementById('result-lb-count').textContent = `本地保存 · 共 ${lbResult.totalCount} 局`;
+
+      const lbContainer = document.getElementById('result-leaderboard');
+      lbContainer.innerHTML = '';
+      lbResult.topList.forEach((item, idx) => {
+        lbContainer.appendChild(renderLeaderboardRow(item, idx + 1, lbResult.entry.id));
+      });
+      if (lbResult.rank > lbResult.topList.length) {
+        const div = document.createElement('div');
+        div.className = 'lb-divider';
+        lbContainer.appendChild(div);
+        lbContainer.appendChild(renderLeaderboardRow(lbResult.entry, lbResult.rank, lbResult.entry.id));
+      }
+
+      if (elGlobalNameInput) {
+        elGlobalNameInput.value = GlobalLeaderboard.getPlayerName();
+      }
+      refreshGlobalLeaderboardUI(GlobalLeaderboard.getState());
+      elModalResult.classList.remove('hidden');
+    }
+
+    document.getElementById('cfg-interval').addEventListener('input', (e) => {
+      config.interval = parseFloat(e.target.value);
+      refreshConfigUI();
+    });
+    document.getElementById('cfg-wave-speed').addEventListener('input', (e) => {
+      config.waveSpeed = parseInt(e.target.value, 10);
+      refreshConfigUI();
+    });
+    document.getElementById('cfg-tp-dist').addEventListener('input', (e) => {
+      config.maxTeleportDist = parseInt(e.target.value, 10);
+      refreshConfigUI();
+    });
+
+    function toggleBgm() {
+      audioConfig.bgmEnabled = !audioConfig.bgmEnabled;
+      refreshAudioButtons();
+    }
+    function toggleSfx() {
+      audioConfig.sfxEnabled = !audioConfig.sfxEnabled;
+      refreshAudioButtons();
+    }
+    function toggleMuteAll() {
+      audioConfig.mutedAll = !audioConfig.mutedAll;
+      refreshAudioButtons();
+    }
+    document.getElementById('btn-bgm').addEventListener('click', toggleBgm);
+    document.getElementById('modal-btn-bgm').addEventListener('click', toggleBgm);
+    document.getElementById('btn-sfx').addEventListener('click', toggleSfx);
+    document.getElementById('modal-btn-sfx').addEventListener('click', toggleSfx);
+    document.getElementById('btn-mute-all').addEventListener('click', toggleMuteAll);
+
+    // 开场动画静音/声音开关（点击开关不触发跳过动画）
+    document.getElementById('intro-audio-bar').addEventListener('mousedown', (e) => e.stopPropagation());
+    document.getElementById('intro-audio-bar').addEventListener('click', (e) => e.stopPropagation());
+    document.getElementById('intro-btn-bgm').addEventListener('click', () => {
+      SoundEngine.ensureCtx();
+      toggleBgm();
+    });
+    document.getElementById('intro-btn-sfx').addEventListener('click', () => {
+      SoundEngine.ensureCtx();
+      toggleSfx();
+    });
+    document.getElementById('intro-btn-mute').addEventListener('click', () => {
+      SoundEngine.ensureCtx();
+      toggleMuteAll();
+    });
+
+    document.getElementById('btn-start-game').addEventListener('click', () => {
+      if (intro.active) finishIntro();
+      SoundEngine.ensureCtx();
+      elModalConfig.classList.add('hidden');
+      elModalResult.classList.add('hidden');
+      enterSetupMode();
+    });
+    elSetupBar.addEventListener('mousedown', (e) => e.stopPropagation());
+    elBtnStartRescue.addEventListener('mousedown', (e) => e.preventDefault());
+    elBtnStartRescue.addEventListener('click', () => {
+      if (!isSetupComplete()) return;
+      SoundEngine.ensureCtx();
+      startRescueFromSetup();
+    });
+    document.getElementById('btn-open-config').addEventListener('click', () => {
+      elModalResult.classList.add('hidden');
+      elModalConfig.classList.remove('hidden');
+      resetMatch(false);
+    });
+    document.getElementById('btn-quick-restart').addEventListener('click', () => {
+      if (game.phase === 'config') return;
+      elModalResult.classList.add('hidden');
+      if (game.phase === 'setup' || !isSetupComplete()) {
+        enterSetupMode();
+      } else {
+        startRescueFromSetup();
+      }
+    });
+    document.getElementById('btn-retry-same').addEventListener('click', () => {
+      elModalResult.classList.add('hidden');
+      if (isSetupComplete()) {
+        startRescueFromSetup();
+      } else {
+        enterSetupMode();
+      }
+    });
+    document.getElementById('btn-retry-config').addEventListener('click', () => {
+      elModalResult.classList.add('hidden');
+      elModalConfig.classList.remove('hidden');
+      resetMatch(false);
+    });
+
+    function handleSetupClick(sx, sy) {
+      if (game.phase !== 'setup') return;
+      // 点击已放置的出生点或 2~5 号钟时，清除该点并重新选择它
+      const hitSlot = findPlacedSlotAtScreen(sx, sy);
+      if (hitSlot !== null) {
+        if (hitSlot === 0) {
+          game.setup.spawn = null;
+        } else {
+          game.setup.bells[hitSlot - 1] = null;
+        }
+        game.setup.selectedSlot = hitSlot;
+        game.setup.warnMsg = '';
+        updateSetupUI();
+        updateHud();
+        updateCanvasCursor();
+        renderScene();
+        return;
+      }
+
+      const slot = game.setup.selectedSlot;
+      if (slot === null) return;
+
+      const w = screenToWorld(sx, sy);
+      if (slot === 0) {
+        const dist = Math.hypot(w.x - DONGDONG_POS.x, w.y - DONGDONG_POS.y);
+        const minR = getMinSpawnDist(config);
+        if (dist < minR) {
+          game.setup.warnMsg = `距冬冬仅 ${dist.toFixed(1)}m，出生点须 ≥ ${Math.ceil(minR)}m 且不在波范围内`;
+          updateSetupUI();
+          renderScene();
+          return;
+        }
+        game.setup.spawn = { x: w.x, y: w.y };
+        game.player.x = w.x;
+        game.player.y = w.y;
+        game.player.facing = Math.atan2(DONGDONG_POS.y - w.y, DONGDONG_POS.x - w.x);
+        game.setup.warnMsg = '';
+      } else if (slot >= 1 && slot <= 4) {
+        game.setup.bells[slot - 1] = { x: w.x, y: w.y };
+        game.setup.warnMsg = '';
+      }
+
+      game.setup.selectedSlot = getNextEmptySlot();
+      updateSetupUI();
+      updateHud();
+      updateCanvasCursor();
+      renderScene();
+    }
+
+    function updateCanvasCursor() {
+      if (pointer.dragging) {
+        canvas.style.cursor = 'grabbing';
+        return;
+      }
+      if (game.phase === 'setup') {
+        if (game.mouseWorld.inside && findPlacedSlotAtScreen(view.mouseSX, view.mouseSY) !== null) {
+          canvas.style.cursor = 'pointer';
+          return;
+        }
+        if (game.setup.selectedSlot === null) {
+          canvas.style.cursor = 'grab';
+          return;
+        }
+      }
+      canvas.style.cursor = 'crosshair';
+    }
+
+    // 鼠标世界坐标按屏幕位置实时换算（镜头移动/缩放后依然对准，零临时对象分配）
+    function refreshMouseWorld() {
+      game.mouseWorld.x = (view.mouseSX - viewMetrics.offsetX) / viewMetrics.scale + view.camX;
+      game.mouseWorld.y = (view.mouseSY - viewMetrics.offsetY) / viewMetrics.scale + view.camY;
+    }
+
+    function updateMouseWorld(evt) {
+      if (canvasRect.width <= 0) {
+        const r = canvas.getBoundingClientRect();
+        canvasRect.left = r.left;
+        canvasRect.top = r.top;
+        canvasRect.width = r.width;
+        canvasRect.height = r.height;
+      }
+      const sx = evt.clientX - canvasRect.left;
+      const sy = evt.clientY - canvasRect.top;
+      view.mouseSX = sx;
+      view.mouseSY = sy;
+      game.mouseWorld.inside = sx >= 0 && sx <= canvasRect.width && sy >= 0 && sy <= canvasRect.height;
+      refreshMouseWorld();
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      updateMouseWorld(e);
+      if (pointer.down) {
+        const moved = Math.hypot(view.mouseSX - pointer.downSX, view.mouseSY - pointer.downSY);
+        const dragThreshold = (game.phase === 'playing' && pointer.button === 0) ? 8 : 5;
+        if (!pointer.dragging && moved > dragThreshold) {
+          pointer.dragging = true;
+          view.manualPan = true;
+        }
+        if (pointer.dragging) {
+          const dxPx = view.mouseSX - pointer.lastSX;
+          const dyPx = view.mouseSY - pointer.lastSY;
+          view.camX -= dxPx / viewMetrics.scale;
+          view.camY -= dyPx / viewMetrics.scale;
+          refreshMouseWorld();
+        }
+        pointer.lastSX = view.mouseSX;
+        pointer.lastSY = view.mouseSY;
+      }
+      updateCanvasCursor();
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      if (!pointer.down) {
+        game.mouseWorld.inside = false;
+      }
+    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    canvas.addEventListener('mousedown', (e) => {
+      SoundEngine.ensureCtx();
+      updateMouseWorld(e);
+      if (game.phase === 'config') return;
+
+      // 正式行动中右键立即闪现；左键/中键（及布置模式任意键）支持按住拖动平移画布
+      if (game.phase === 'playing' && e.button === 2) {
+        executeTeleport(true);
+        return;
+      }
+
+      if (e.button === 0 || e.button === 1 || e.button === 2) {
+        pointer.down = true;
+        pointer.button = e.button;
+        pointer.downSX = view.mouseSX;
+        pointer.downSY = view.mouseSY;
+        pointer.lastSX = view.mouseSX;
+        pointer.lastSY = view.mouseSY;
+        pointer.dragging = false;
+        updateCanvasCursor();
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (!pointer.down) return;
+      updateMouseWorld(e);
+      const wasDragging = pointer.dragging;
+      const btn = pointer.button;
+      pointer.down = false;
+      pointer.dragging = false;
+      updateCanvasCursor();
+
+      if (!wasDragging) {
+        if (game.phase === 'setup' && btn === 0) {
+          handleSetupClick(view.mouseSX, view.mouseSY);
+        } else if (game.phase === 'playing' && btn === 0) {
+          executeTeleport(true);
+        }
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (intro.active && (e.code === 'Space' || e.code === 'Escape')) {
+        e.preventDefault();
+        SoundEngine.ensureCtx();
+        finishIntro();
+        return;
+      }
+
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      game.keys.add(e.code);
+
+      if (e.code === 'Space' && game.phase === 'playing') {
+        SoundEngine.ensureCtx();
+        executeTeleport();
+      } else if (e.code === 'KeyR' && game.phase !== 'config' && game.phase !== 'intro') {
+        elModalResult.classList.add('hidden');
+        if (game.phase === 'setup' || !isSetupComplete()) {
+          enterSetupMode();
+        } else {
+          startRescueFromSetup();
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      game.keys.delete(e.code);
+    });
+
+    // 滚轮缩放（围绕鼠标位置缩放） / +- 按钮 / 全屏
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      updateMouseWorld(e);
+      setZoom(view.zoom * Math.exp(-e.deltaY * 0.0015), view.mouseSX, view.mouseSY);
+      refreshMouseWorld();
+    }, { passive: false });
+    ['btn-zoom-in', 'btn-zoom-out', 'btn-fullscreen'].forEach((id) => {
+      // 不让按钮抢焦点，避免之后按空格误触按钮
+      document.getElementById(id).addEventListener('mousedown', (e) => e.preventDefault());
+    });
+    document.getElementById('btn-zoom-in').addEventListener('click', () => setZoom(view.zoom * ZOOM_STEP));
+    document.getElementById('btn-zoom-out').addEventListener('click', () => setZoom(view.zoom / ZOOM_STEP));
+
+    const elBtnFullscreen = document.getElementById('btn-fullscreen');
+    function isFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+    if (window.electronWindow) {
+      const syncElectronFs = (full) => {
+        elBtnFullscreen.textContent = full ? '退出全屏' : '全屏';
+        resizeCanvas();
+        renderScene();
+      };
+      window.electronWindow.isFullScreen().then(syncElectronFs).catch(() => {});
+      window.electronWindow.onFullScreenChanged(syncElectronFs);
+      elBtnFullscreen.addEventListener('click', () => {
+        window.electronWindow.toggleFullScreen().catch(() => {});
+      });
+    } else {
+      elBtnFullscreen.addEventListener('click', () => {
+        const root = document.documentElement;
+        const fn = isFullscreen()
+          ? (document.exitFullscreen || document.webkitExitFullscreen)
+          : (root.requestFullscreen || root.webkitRequestFullscreen);
+        if (!fn) return;
+        const r = fn.call(isFullscreen() ? document : root);
+        if (r && r.catch) r.catch(() => {});
+      });
+      function onFullscreenChange() {
+        elBtnFullscreen.textContent = isFullscreen() ? '退出全屏' : '全屏';
+        resizeCanvas();
+        renderScene();
+      }
+      document.addEventListener('fullscreenchange', onFullscreenChange);
+      document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+    }
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => {
+        resizeCanvas();
+        renderScene();
+      }).observe(canvas.parentElement);
+    }
+
+    // =========================================================================
+    // 8 秒开场动画（黑底 · 标题 · 撼地钟砸地放波 · 小黑闪现留 1 秒影子 · 白鼬报点 · 远处冬冬）
+    // =========================================================================
+    const INTRO_DURATION = 8.0;
+    const elIntroOverlay = document.getElementById('intro-overlay');
+    const introCanvas = document.getElementById('intro-canvas');
+    const introCtx = introCanvas.getContext('2d');
+    let introView = { w: 960, h: 600 };
+
+    const intro = {
+      active: false,
+      elapsed: 0,
+      fallbackTimer: null,
+      cues: {},
+      cachedKey: '',
+      cachedStage: null
+    };
+
+    function scheduleIntroFallback() {
+      if (intro.fallbackTimer) clearTimeout(intro.fallbackTimer);
+      const stage = getIntroStage(introView.w, introView.h);
+      const remainSec = Math.max(0.5, stage.introDuration - intro.elapsed + 0.6);
+      intro.fallbackTimer = setTimeout(() => {
+        if (intro.active) finishIntro();
+      }, Math.round(remainSec * 1000));
+    }
+
+    function resizeIntroCanvas() {
+      if (!introCanvas) return;
+      const rect = introCanvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(320, Math.floor(rect.width || window.innerWidth || 960));
+      const h = Math.max(240, Math.floor(rect.height || window.innerHeight || 600));
+      introCanvas.width = Math.floor(w * dpr);
+      introCanvas.height = Math.floor(h * dpr);
+      introCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      introView = { w, h };
+    }
+
+    function startIntro() {
+      intro.active = true;
+      intro.elapsed = 0;
+      intro.cues = {};
+      intro.cachedKey = '';
+      intro.cachedStage = null;
+      game.phase = 'intro';
+      elModalConfig.classList.add('hidden');
+      elIntroOverlay.classList.remove('hidden');
+      resizeIntroCanvas();
+      SoundEngine.syncBgm();
+      renderIntro();
+      scheduleIntroFallback();
+    }
+
+    function finishIntro() {
+      if (!intro.active) return;
+      intro.active = false;
+      if (intro.fallbackTimer) {
+        clearTimeout(intro.fallbackTimer);
+        intro.fallbackTimer = null;
+      }
+      elIntroOverlay.classList.add('hidden');
+      resetMatch(false);
+      elModalConfig.classList.remove('hidden');
+      renderScene();
+    }
+
+    elIntroOverlay.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      SoundEngine.ensureCtx();
+      finishIntro();
+    });
+
+    function drawIntroCat(c, x, y, r, alpha, isShadow) {
+      c.save();
+      c.translate(x, y);
+      c.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+      // 轻摆猫尾
+      const wag = isShadow ? 0 : Math.sin(intro.elapsed * 7) * 0.25;
+      c.save();
+      c.rotate(Math.PI + wag);
+      c.strokeStyle = isShadow ? '#2dd4bf' : '#06090f';
+      c.lineWidth = Math.max(2.5, r * 0.3);
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.quadraticCurveTo(r * 0.9, -r * 0.55, r * 1.38, -r * 0.15);
+      c.stroke();
+      c.restore();
+
+      c.shadowColor = isShadow ? '#2dd4bf' : '#38bdf8';
+      c.shadowBlur = isShadow ? 12 : 10;
+      c.fillStyle = isShadow ? 'rgba(20, 184, 166, 0.22)' : '#05070b';
+      c.strokeStyle = isShadow ? '#2dd4bf' : '#38bdf8';
+      c.lineWidth = 1.8;
+
+      // 双尖猫耳
+      const earBaseY = -r * 0.45;
+      const earTipY = -r * 1.48;
+      c.beginPath();
+      c.moveTo(-r * 0.85, earBaseY);
+      c.lineTo(-r * 0.92, earTipY);
+      c.lineTo(-r * 0.22, -r * 0.78);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      c.beginPath();
+      c.moveTo(r * 0.85, earBaseY);
+      c.lineTo(r * 0.92, earTipY);
+      c.lineTo(r * 0.22, -r * 0.78);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      // 头部圆形
+      c.beginPath();
+      c.arc(0, 0, r, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+
+      // 金黄猫眼
+      c.shadowBlur = 0;
+      c.fillStyle = isShadow ? '#5eead4' : '#fde047';
+      c.beginPath();
+      c.ellipse(-r * 0.34, -r * 0.06, r * 0.16, r * 0.22, 0, 0, Math.PI * 2);
+      c.ellipse(r * 0.34, -r * 0.06, r * 0.16, r * 0.22, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+
+    function drawIntroBell(c, x, y, scale, glowAlpha) {
+      c.save();
+      c.translate(x, y);
+      c.scale(scale, scale);
+      c.shadowColor = '#fb7185';
+      c.shadowBlur = 14 * glowAlpha;
+
+      // 钟钮（整体以 (0, 0) 为几何与视觉正中心）
+      c.strokeStyle = '#fda4af';
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.arc(0, -14, 4.5, Math.PI, 0);
+      c.stroke();
+
+      // 钟身梯形圆顶（关于 (0, 0) 对称居中）
+      c.fillStyle = 'rgba(30, 27, 46, 0.74)';
+      c.strokeStyle = '#fb7185';
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.moveTo(-11, -11);
+      c.quadraticCurveTo(0, -17, 11, -11);
+      c.lineTo(18, 17);
+      c.lineTo(-18, 17);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      // 钟口横纹
+      c.strokeStyle = 'rgba(253, 164, 175, 0.7)';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(-14, 10);
+      c.lineTo(14, 10);
+      c.stroke();
+      c.restore();
+    }
+
+    function getIntroStage(w, h) {
+      const cacheKey = `${w}x${h}_${config.waveSpeed}_${config.interval}_${config.maxTeleportDist}`;
+      if (intro.cachedStage && intro.cachedKey === cacheKey) {
+        return intro.cachedStage;
+      }
+
+      const stageY = h * 0.58;
+      const spanX = Math.min(w * 0.76, 860);
+      const catR = Math.max(11, Math.min(15, spanX * 0.017));
+
+      // 1. 波速与传送范围严格对齐游玩模式（100% 视角比例 + 当前开局参数 config）
+      const gameScale = Math.min(w / REF_VIEW_W, h / REF_VIEW_H);
+      const waveSpeedPx = config.waveSpeed * gameScale;
+      const tpRangePx = config.maxTeleportDist * gameScale;
+      const waveInterval = config.interval;
+      const safeMarginPx = Math.min(tpRangePx * 0.42, Math.max(catR + 5, HIT_PAD * gameScale + 4));
+
+      // 仅开场动画初始距离设为约 100 米（正常游玩模式出生距离保持 200 米不变）
+      const introInitDistPx = Math.min(w - 120, 100 * gameScale);
+      const leftX = (w - introInitDistPx) * 0.5;
+      const pos0 = { x: leftX, y: stageY };
+      const dongX = leftX + introInitDistPx;
+      const dongY = stageY;
+      const bellX = dongX;
+      const bellY = dongY;
+
+      const allWaveStarts = [];
+      for (let k = 0; k < 28; k++) {
+        allWaveStarts.push(1.65 + k * waveInterval);
+      }
+
+      // 2. 只要波进入小黑的传送范围（并刚留出波后安全身位），立即瞬间闪现到波的后边安全区
+      const yOffsets = [
+        -Math.min(22, h * 0.035),
+        Math.min(16, h * 0.025),
+        -Math.min(18, h * 0.028),
+        Math.min(14, h * 0.022)
+      ];
+      let cur = pos0;
+      const blinks = [];
+      let cooldownUntil = 0;
+      let introDuration = null;
+
+      for (let stepIdx = 165; stepIdx <= 6000; stepIdx++) {
+        const simT = stepIdx * 0.01;
+        if (introDuration !== null && simT > introDuration) break;
+
+        const dFrom = Math.hypot(cur.x - bellX, cur.y - bellY);
+        if (simT >= cooldownUntil && dFrom > catR * 3) {
+          const ny = stageY + yOffsets[blinks.length % yOffsets.length];
+          const dyStep = ny - cur.y;
+          const maxDx = Math.sqrt(Math.max(4, Math.pow(tpRangePx * 0.97, 2) - dyStep * dyStep));
+          const candX = Math.min(bellX - catR * 2.5, cur.x + maxDx);
+          const dMinReach = Math.hypot(candX - bellX, ny - bellY);
+
+          let trigRadius = null;
+          for (const wt of allWaveStarts) {
+            if (wt > simT) break;
+            const r = (simT - wt) * waveSpeedPx;
+            if (r < dFrom && r >= dMinReach + safeMarginPx) {
+              trigRadius = r;
+              break;
+            }
+          }
+
+          if (trigRadius !== null) {
+            const activeRadii = [];
+            for (const wt of allWaveStarts) {
+              if (wt <= simT) activeRadii.push((simT - wt) * waveSpeedPx);
+            }
+            let bestDTo = dMinReach;
+            let bestClear = -Infinity;
+            const maxBehindSpan = Math.max(0, (trigRadius - safeMarginPx) - dMinReach);
+            for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
+              const dCand = dMinReach + frac * maxBehindSpan;
+              let minClear = Infinity;
+              for (const rw of activeRadii) {
+                minClear = Math.min(minClear, Math.abs(rw - dCand));
+              }
+              if (minClear > bestClear) {
+                bestClear = minClear;
+                bestDTo = dCand;
+              }
+            }
+
+            const tx = bellX - Math.sqrt(Math.max(0, bestDTo * bestDTo - Math.pow(ny - bellY, 2)));
+            const toPos = { x: tx, y: ny };
+            blinks.push({
+              cue: `tp${blinks.length + 1}`,
+              time: simT,
+              from: cur,
+              to: toPos
+            });
+            cur = toPos;
+            cooldownUntil = simT + 0.20;
+
+            if (introDuration === null && (blinks.length >= 2 || bestDTo <= tpRangePx)) {
+              introDuration = simT + 1.60;
+            }
+          }
+        }
+      }
+
+      if (introDuration === null) {
+        introDuration = INTRO_DURATION;
+      }
+      const waveStartTimes = allWaveStarts.filter(wt => wt <= introDuration);
+      const commsStart = Math.max(2.2, blinks.length > 0 ? blinks[0].time - 1.5 : 4.55);
+      const commsEnd = introDuration - 0.40;
+
+      const stageData = {
+        stageY,
+        spanX,
+        leftX,
+        dongX,
+        dongY,
+        bellX,
+        bellY,
+        pos0,
+        catR,
+        waveSpeedPx,
+        waveStartTimes,
+        blinks,
+        commsStart,
+        commsEnd,
+        introDuration
+      };
+      intro.cachedKey = cacheKey;
+      intro.cachedStage = stageData;
+      return stageData;
+    }
+
+    function stepIntro(dt) {
+      if (!intro.active) return;
+      intro.elapsed += dt;
+      const t = intro.elapsed;
+      const stage = getIntroStage(introView.w, introView.h);
+
+      if (t >= 1.65 && !intro.cues.slam) {
+        intro.cues.slam = true;
+        SoundEngine.playIntroBellSlam();
+      }
+      for (let wi = 1; wi < stage.waveStartTimes.length; wi++) {
+        const bellCue = `bell_${wi}`;
+        if (t >= stage.waveStartTimes[wi] && !intro.cues[bellCue]) {
+          intro.cues[bellCue] = true;
+          SoundEngine.playBell();
+        }
+      }
+      if (t >= stage.commsStart && !intro.cues.comms) {
+        intro.cues.comms = true;
+        SoundEngine.playIntroComms();
+      }
+      for (const bl of stage.blinks) {
+        if (t >= bl.time && !intro.cues[bl.cue]) {
+          intro.cues[bl.cue] = true;
+          SoundEngine.playTeleport();
+        }
+      }
+
+      if (t >= stage.introDuration) {
+        finishIntro();
+      }
+    }
+
+    function renderIntro() {
+      if (!intro.active) return;
+      const c = introCtx;
+      const { w, h } = introView;
+      const t = intro.elapsed;
+
+      // 1. 纯黑底背景
+      c.fillStyle = '#030508';
+      c.fillRect(0, 0, w, h);
+
+      // 砸地轻微震屏（1.65s ~ 1.90s）
+      let shakeX = 0;
+      let shakeY = 0;
+      if (t >= 1.65 && t < 1.90) {
+        const amp = (1 - (t - 1.65) / 0.25) * 6;
+        shakeX = Math.sin(t * 95) * amp;
+        shakeY = Math.cos(t * 110) * amp;
+      }
+
+      c.save();
+      c.translate(shakeX, shakeY);
+
+      // 极淡空间参考网格线
+      c.strokeStyle = 'rgba(148, 163, 184, 0.055)';
+      c.lineWidth = 1;
+      const step = Math.max(48, Math.round(Math.min(w, h) * 0.09));
+      for (let gx = (w % step) / 2; gx < w; gx += step) {
+        c.beginPath();
+        c.moveTo(gx, 0);
+        c.lineTo(gx, h);
+        c.stroke();
+      }
+      for (let gy = (h % step) / 2; gy < h; gy += step) {
+        c.beginPath();
+        c.moveTo(0, gy);
+        c.lineTo(w, gy);
+        c.stroke();
+      }
+
+      const {
+        stageY,
+        dongX,
+        dongY,
+        bellX,
+        bellY,
+        pos0,
+        catR,
+        waveSpeedPx,
+        waveStartTimes,
+        blinks,
+        commsStart,
+        commsEnd,
+        introDuration
+      } = getIntroStage(w, h);
+
+      // 2. 远处的冬冬（暖橙呼吸光晕）
+      const dongAppear = Math.min(1, Math.max(0, (t - 0.25) / 0.7));
+      if (dongAppear > 0) {
+        c.save();
+        c.globalAlpha = dongAppear;
+        const pulse = 1 + Math.sin(t * 4.2) * 0.15;
+
+        c.setLineDash([5, 5]);
+        c.strokeStyle = 'rgba(251, 146, 60, 0.45)';
+        c.lineWidth = 1.4;
+        c.beginPath();
+        c.arc(dongX, dongY, 38, 0, Math.PI * 2);
+        c.stroke();
+        c.setLineDash([]);
+
+        c.fillStyle = 'rgba(251, 146, 60, 0.18)';
+        c.beginPath();
+        c.arc(dongX, dongY, 20 * pulse, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#fb923c';
+        c.beginPath();
+        c.arc(dongX, dongY, 9, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = '#fff7ed';
+        c.lineWidth = 2;
+        c.stroke();
+
+        c.fillStyle = '#fde68a';
+        c.font = 'bold 13px sans-serif';
+        c.textAlign = 'center';
+        c.fillText('冬冬', dongX, dongY - 24);
+        c.restore();
+      }
+
+      // 3. 撼地钟从高处砸落地面并放出粉色细波纹
+      for (const wt of waveStartTimes) {
+        if (t < wt) continue;
+        const r = (t - wt) * waveSpeedPx;
+        c.save();
+        c.strokeStyle = '#fb7185';
+        c.globalAlpha = 0.86;
+        c.lineWidth = 2;
+        c.shadowColor = '#fb7185';
+        c.shadowBlur = 6;
+        c.beginPath();
+        c.arc(bellX, bellY, Math.max(2, r), 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      }
+
+      if (t >= 1.15) {
+        let curBellY = bellY;
+        let dropTrail = 0;
+        if (t < 1.65) {
+          const k = (t - 1.15) / 0.50;
+          const easeIn = k * k;
+          curBellY = -60 + (bellY + 60) * easeIn;
+          dropTrail = 1 - k * 0.3;
+        }
+        if (dropTrail > 0) {
+          c.save();
+          c.strokeStyle = 'rgba(251, 113, 133, 0.45)';
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(bellX, curBellY - 20);
+          c.lineTo(bellX, curBellY - 104);
+          c.stroke();
+          c.restore();
+        }
+        // 砸地瞬间冲击尘光（圆心与冬冬完全重合）
+        if (t >= 1.65 && t < 2.10) {
+          const p = (t - 1.65) / 0.45;
+          c.save();
+          c.strokeStyle = '#fda4af';
+          c.globalAlpha = (1 - p) * 0.85;
+          c.lineWidth = 2.5;
+          c.beginPath();
+          c.ellipse(bellX, bellY, 18 + p * 46, 6 + p * 12, 0, 0, Math.PI * 2);
+          c.stroke();
+          c.restore();
+        }
+        drawIntroBell(c, bellX, curBellY, 1.05, t >= 1.65 ? 1 : 0.5);
+        if (t >= 1.65) {
+          c.save();
+          c.fillStyle = '#fda4af';
+          c.font = 'bold 12px sans-serif';
+          c.textAlign = 'center';
+          c.fillText('撼地钟', bellX, bellY + 32);
+          c.restore();
+        }
+      }
+
+      // 4. 小黑瞬间闪现与原地保留 1.0 秒的影子
+      for (const bl of blinks) {
+        // 原地 1 秒影子（持续严格 1.0 秒）
+        if (t >= bl.time && t < bl.time + 1.0) {
+          const remain = 1.0 - (t - bl.time);
+          drawIntroCat(c, bl.from.x, bl.from.y, catR, remain * 0.65, true);
+          c.save();
+          c.setLineDash([3, 3]);
+          c.strokeStyle = `rgba(45, 212, 191, ${(remain * 0.75).toFixed(3)})`;
+          c.lineWidth = 1.4;
+          c.beginPath();
+          c.arc(bl.from.x, bl.from.y, catR + 7, 0, Math.PI * 2);
+          c.stroke();
+          c.setLineDash([]);
+          c.fillStyle = `rgba(94, 234, 212, ${(remain * 0.9).toFixed(3)})`;
+          c.font = '11px sans-serif';
+          c.textAlign = 'center';
+          c.fillText(`1s 影子 (${remain.toFixed(1)}s)`, bl.from.x, bl.from.y + catR + 18);
+          c.restore();
+        }
+        // 落点瞬时空间涟漪
+        if (t >= bl.time && t < bl.time + 0.30) {
+          const rp = (t - bl.time) / 0.30;
+          c.save();
+          c.strokeStyle = '#2dd4bf';
+          c.globalAlpha = (1 - rp) * 0.9;
+          c.lineWidth = 2;
+          c.beginPath();
+          c.arc(bl.to.x, bl.to.y, catR + rp * 26, 0, Math.PI * 2);
+          c.stroke();
+          c.restore();
+        }
+      }
+
+      let curCat = pos0;
+      for (const bl of blinks) {
+        if (t >= bl.time) curCat = bl.to;
+      }
+      const catAppear = Math.min(1, t / 0.5);
+      drawIntroCat(c, curCat.x, curCat.y, catR, catAppear, false);
+      c.save();
+      c.globalAlpha = catAppear;
+      c.fillStyle = '#e2e8f0';
+      c.font = 'bold 12px sans-serif';
+      c.textAlign = 'center';
+      c.fillText('小黑', curCat.x, curCat.y + catR + 16);
+      c.restore();
+
+      // 5. 白鼬报点
+      if (t >= commsStart && t < commsEnd) {
+        const inA = Math.min(1, (t - commsStart) / 0.25);
+        const outA = Math.min(1, (commsEnd - t) / 0.35);
+        const boxAlpha = Math.min(inA, outA);
+
+        // 报点落点虚线准星提示
+        const nextBlink = blinks.find(b => t < b.time);
+        if (nextBlink) {
+          c.save();
+          c.globalAlpha = boxAlpha * 0.85;
+          c.setLineDash([4, 4]);
+          c.strokeStyle = '#2dd4bf';
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.moveTo(nextBlink.from.x, nextBlink.from.y);
+          c.lineTo(nextBlink.to.x, nextBlink.to.y);
+          c.stroke();
+          c.setLineDash([]);
+          c.beginPath();
+          c.arc(nextBlink.to.x, nextBlink.to.y, 8, 0, Math.PI * 2);
+          c.stroke();
+          c.restore();
+        }
+
+        const boxW = Math.min(340, w - 40);
+        const boxH = 52;
+        const anchorX = blinks.length > 0 ? blinks[0].to.x : pos0.x;
+        const boxX = Math.max(20, Math.min(w - boxW - 20, anchorX - 30));
+        const boxY = Math.max(110, stageY - 118);
+
+        c.save();
+        c.globalAlpha = boxAlpha;
+        c.fillStyle = 'rgba(15, 23, 42, 0.90)';
+        c.strokeStyle = 'rgba(45, 212, 191, 0.65)';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        if (c.roundRect) {
+          c.roundRect(boxX, boxY, boxW, boxH, 12);
+        } else {
+          c.rect(boxX, boxY, boxW, boxH);
+        }
+        c.fill();
+        c.stroke();
+
+        // 白鼬圆章头像
+        const avX = boxX + 26;
+        const avY = boxY + boxH / 2;
+        c.fillStyle = '#f8fafc';
+        c.beginPath();
+        c.arc(avX, avY, 14, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#0f172a';
+        c.font = 'bold 12px sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('鼬', avX, avY + 0.5);
+
+        c.textBaseline = 'alphabetic';
+        c.textAlign = 'left';
+        c.fillStyle = '#5eead4';
+        c.font = 'bold 12px sans-serif';
+        c.fillText('白鼬 · 实时报点', boxX + 48, boxY + 21);
+        c.fillStyle = '#f1f5f9';
+        c.font = '12px sans-serif';
+        c.fillText('“右前方三十五米波隙安全，朝冬冬方向闪！”', boxX + 48, boxY + 40);
+        c.restore();
+      }
+
+      c.restore();
+
+      // 6. 顶部标题“冬冬拯救行动方案五”
+      const titleIn = Math.min(1, Math.max(0, (t - 0.1) / 0.75));
+      const titleOut = t > introDuration - 0.65 ? Math.max(0, (introDuration - t) / 0.65) : 1;
+      const titleAlpha = titleIn * titleOut;
+      if (titleAlpha > 0.01) {
+        c.save();
+        c.globalAlpha = titleAlpha;
+        c.textAlign = 'center';
+        const titleSize = Math.max(22, Math.min(36, Math.round(w * 0.036)));
+        c.font = `bold ${titleSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+        c.shadowColor = 'rgba(45, 212, 191, 0.55)';
+        c.shadowBlur = 16;
+        c.fillStyle = '#f8fafc';
+        const titleY = Math.max(58, h * 0.16);
+        c.fillText('冬冬拯救行动方案五', w / 2, titleY);
+
+        c.shadowBlur = 0;
+        c.strokeStyle = 'rgba(45, 212, 191, 0.55)';
+        c.lineWidth = 1.5;
+        const lineHalf = Math.min(140, w * 0.22);
+        c.beginPath();
+        c.moveTo(w / 2 - lineHalf, titleY + 14);
+        c.lineTo(w / 2 + lineHalf, titleY + 14);
+        c.stroke();
+
+        c.fillStyle = '#94a3b8';
+        c.font = '13px "PingFang SC", "Microsoft YaHei", sans-serif';
+        c.fillText('突破撼地钟波阵 · 瞬间闪现营救行动', w / 2, titleY + 34);
+        c.restore();
+      }
+
+      // 末尾 0.45s 平滑暗场过渡到开始界面
+      if (t > introDuration - 0.45) {
+        const fadeOut = Math.min(1, (t - (introDuration - 0.45)) / 0.45);
+        c.fillStyle = `rgba(3, 5, 8, ${fadeOut.toFixed(3)})`;
+        c.fillRect(0, 0, w, h);
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (intro.active) {
+        resizeIntroCanvas();
+        scheduleIntroFallback();
+        renderIntro();
+      }
+      resizeCanvas();
+      renderScene();
+    });
+    window.addEventListener('themechange', () => {
+      renderScene();
+    });
+
+    function mainLoop(timestamp) {
+      if (!game.lastTime) game.lastTime = timestamp;
+      const dt = Math.min(0.05, Math.max(0.001, (timestamp - game.lastTime) / 1000));
+      game.lastTime = timestamp;
+
+      if (intro.active) {
+        stepIntro(dt);
+        if (intro.active) {
+          renderIntro();
+        }
+        requestAnimationFrame(mainLoop);
+        return;
+      }
+
+      stepSimulation(dt);
+      updateCamera(dt);
+      refreshMouseWorld();
+      renderScene();
+      requestAnimationFrame(mainLoop);
+    }
+
+    resizeCanvas();
+    refreshConfigUI();
+    resetMatch(false);
+    startIntro();
+    refreshAudioButtons();
+    requestAnimationFrame(mainLoop);
+  </script>
+</body>
+</html>
