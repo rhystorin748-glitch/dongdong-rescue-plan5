@@ -1,0 +1,15 @@
+# 排除打包产物与依赖大文件，仅保留网页版可运行文件
+dist/
+node_modules/
+.DS_Store
+
+# 排除桌面端打包及本地辅助脚本文件
+build/
+main.js
+preload.js
+afterPack.js
+package.json
+package-lock.json
+input.css
+tailwind.config.js
+supabase_setup.sql
