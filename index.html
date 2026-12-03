@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>冬冬拯救行动方案五：躲避撼地钟</title>
   <link rel="stylesheet" href="./vendor/tailwind.css" />
   <style>
@@ -94,7 +94,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      background: rgba(15, 23, 42, 0.86);
+      background: rgba(15, 23, 42, 0.88);
       color: #e2e8f0;
       border: 1px solid rgba(148, 163, 184, 0.38);
       border-radius: 10px;
@@ -105,10 +105,154 @@
     .setup-bar.hidden {
       display: none;
     }
+    .setup-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .inspect-banner {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 224px;
+      z-index: 6;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.90);
+      color: #e2e8f0;
+      border: 1px solid rgba(45, 212, 191, 0.48);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12px;
+      backdrop-filter: blur(4px);
+    }
+    .inspect-banner.hidden {
+      display: none;
+    }
+    .pause-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 13, 22, 0.72);
+      backdrop-filter: blur(4px);
+      padding: 16px;
+    }
+    .pause-overlay.hidden {
+      display: none;
+    }
+    .mode-card {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--content);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .mode-card:hover {
+      border-color: rgba(45, 212, 191, 0.5);
+    }
+    .mode-card.is-active {
+      border-color: var(--primary);
+      background: rgba(20, 184, 166, 0.12);
+    }
+    .preset-chip {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.65);
+      color: var(--muted-foreground);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preset-chip.is-active {
+      border-color: rgba(45, 212, 191, 0.65);
+      background: rgba(20, 184, 166, 0.22);
+      color: #5eead4;
+    }
+    .hud-stage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 8px;
+      font-weight: 600;
+      border: 1px solid rgba(45, 212, 191, 0.42);
+      background: rgba(20, 184, 166, 0.14);
+      color: #5eead4;
+    }
+    .hud-stage-pill.is-alert {
+      border-color: rgba(251, 113, 133, 0.55);
+      background: rgba(244, 63, 94, 0.18);
+      color: #fda4af;
+    }
+    .hud-stage-pill.is-sandbox {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+    }
+    .lb-sandbox-note {
+      margin-bottom: 6px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      line-height: 1.45;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+    }
+    .lb-sandbox-note.hidden {
+      display: none;
+    }
+    .touch-hint {
+      display: none;
+    }
+    @media (hover: none) and (pointer: coarse), (max-width: 680px) {
+      .desktop-hint {
+        display: none;
+      }
+      .touch-hint {
+        display: inline;
+      }
+    }
     @media (max-width: 680px) {
-      .setup-bar {
+      #app-shell {
+        padding: 6px;
+        gap: 6px;
+      }
+      header {
+        padding: 8px 10px !important;
+        gap: 6px !important;
+      }
+      .header-subtitle {
+        display: none;
+      }
+      .setup-bar,
+      .inspect-banner {
         right: 8px;
         top: 44px;
+        padding: 6px 8px;
+        font-size: 11px;
+      }
+      .view-controls {
+        font-size: 12px;
+      }
+      .view-controls button,
+      .view-controls span {
+        padding: 3px 8px;
+      }
+      .lb-name-input {
+        font-size: 14px;
       }
     }
     .intro-overlay {
@@ -177,8 +321,26 @@
     .result-card {
       width: 100%;
       max-width: 780px;
-      max-height: calc(100vh - 28px);
+      max-height: calc(100vh - 24px);
+      max-height: calc(100dvh - 24px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .result-scroll-body {
+      flex: 1 1 auto;
+      min-height: 0;
       overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 2px;
+    }
+    .result-footer {
+      flex-shrink: 0;
+      padding-top: 10px;
+      margin-top: 10px;
+      border-top: 1px solid var(--border);
     }
     .lb-dual-grid {
       display: grid;
@@ -235,13 +397,18 @@
     }
     .lb-header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 4px 8px;
       padding-bottom: 7px;
       margin-bottom: 6px;
       border-bottom: 1px solid var(--border);
       font-size: 12px;
+    }
+    .lb-header-status {
+      white-space: nowrap;
+      font-size: 11px;
     }
     .lb-list {
       max-height: 172px;
@@ -379,12 +546,14 @@
         </div>
         <div>
           <h1 class="text-sm sm:text-base font-bold leading-tight">冬冬拯救行动方案五：躲避撼地钟</h1>
-          <p class="text-xs text-[var(--muted-foreground)]">俯视平面 z = 0 · 靠近冬冬至 1 次传送距离内即获救</p>
+          <p class="header-subtitle text-xs text-[var(--muted-foreground)]">俯视平面 z = 0 · 闯入 90m 警戒圈触发 4 钟 · 靠近冬冬至 1 次传送距离内获救</p>
         </div>
       </div>
 
       <!-- 实时数据 HUD -->
-      <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2.5 text-xs">
+        <div id="hud-mode-pill" class="hud-stage-pill">标准榜</div>
+        <div id="hud-stage-pill" class="hud-stage-pill">1 钟 · 印记容错 1 次</div>
         <div class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] flex items-center gap-1.5">
           <span class="text-[var(--muted-foreground)]">用时</span>
           <span id="hud-time" class="font-mono font-semibold tabular-nums">0.0s</span>
@@ -401,6 +570,9 @@
 
       <!-- 声音与流程控制 -->
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <button id="btn-pause" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-85 transition cursor-pointer font-medium hidden">
+          暂停
+        </button>
         <button id="btn-bgm" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-85 transition cursor-pointer">
           音乐：开
         </button>
@@ -423,18 +595,61 @@
     <main id="game-main" class="relative bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden shadow-sm">
       <div class="canvas-wrap mx-auto">
         <canvas id="game-canvas"></canvas>
-        <!-- 布置模式顶部引导与「开始救援」按钮 -->
+        <!-- 布置模式顶部引导、一键布阵与「开始救援」按钮 -->
         <div id="setup-bar" class="setup-bar hidden">
           <div id="setup-prompt" class="leading-snug font-medium"></div>
-          <button id="btn-start-rescue" type="button" disabled class="px-3.5 py-1 rounded-lg font-bold text-xs transition shrink-0 bg-slate-700 text-slate-400 cursor-not-allowed">
-            开始救援
-          </button>
+          <div class="setup-actions">
+            <button id="btn-preset-classic" type="button" class="px-2.5 py-1 rounded-lg font-semibold text-xs border border-slate-600 bg-slate-800/90 text-slate-200 hover:bg-slate-700 transition cursor-pointer">
+              动漫经典阵型
+            </button>
+            <button id="btn-preset-random" type="button" class="px-2.5 py-1 rounded-lg font-semibold text-xs border border-slate-600 bg-slate-800/90 text-slate-200 hover:bg-slate-700 transition cursor-pointer">
+              随机布阵
+            </button>
+            <button id="btn-start-rescue" type="button" disabled class="px-3.5 py-1 rounded-lg font-bold text-xs transition shrink-0 bg-slate-700 text-slate-400 cursor-not-allowed">
+              开始救援
+            </button>
+          </div>
+        </div>
+        <!-- 查看战局现场顶部提示条 -->
+        <div id="inspect-banner" class="inspect-banner hidden">
+          <span class="font-medium">正在查看战局现场（可拖动平移、滚轮或双指缩放复盘命中细节）</span>
+          <div class="setup-actions">
+            <button id="btn-back-to-result" type="button" class="px-3 py-1 rounded-lg font-bold text-xs bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+              返回结算
+            </button>
+            <button id="btn-inspect-retry" type="button" class="px-2.5 py-1 rounded-lg font-semibold text-xs border border-slate-600 bg-slate-800/90 text-slate-200 hover:bg-slate-700 transition cursor-pointer">
+              再玩一次
+            </button>
+          </div>
+        </div>
+        <!-- 暂停遮罩 -->
+        <div id="pause-overlay" class="pause-overlay hidden">
+          <div class="w-full max-w-xs bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl p-5 text-center space-y-3.5">
+            <div class="inline-flex px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              行动已暂停
+            </div>
+            <h3 class="text-lg font-bold">暂歇片刻</h3>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+              时间、探测波与印记倒计时均已冻结。按 <strong class="text-[var(--foreground)]">Esc / P</strong> 或点击下方按钮继续。
+            </p>
+            <div class="flex flex-col gap-2 pt-1">
+              <button id="btn-resume-game" type="button" class="w-full py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-xs hover:opacity-90 transition cursor-pointer">
+                继续行动
+              </button>
+              <button id="btn-pause-restart" type="button" class="w-full py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] font-medium text-xs hover:opacity-85 transition cursor-pointer">
+                重新开始本局
+              </button>
+              <button id="btn-pause-config" type="button" class="w-full py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] font-medium text-xs hover:opacity-85 transition cursor-pointer">
+                返回参数设置
+              </button>
+            </div>
+          </div>
         </div>
         <!-- 视图控制：缩放 / 全屏（只改变显示比例，不改变游戏内米制） -->
         <div class="view-controls">
-          <button id="btn-zoom-out" type="button" title="缩小（也可用鼠标滚轮）">−</button>
+          <button id="btn-zoom-out" type="button" title="缩小（也可用鼠标滚轮或双指缩放）">−</button>
           <span id="zoom-label">100%</span>
-          <button id="btn-zoom-in" type="button" title="放大（也可用鼠标滚轮）">+</button>
+          <button id="btn-zoom-in" type="button" title="放大（也可用鼠标滚轮或双指缩放）">+</button>
           <button id="btn-fullscreen" type="button" title="全屏 / 退出全屏">全屏</button>
         </div>
       </div>
@@ -442,31 +657,59 @@
       <!-- 底部操作提示条 -->
       <div class="px-4 py-2 border-t border-[var(--border)] bg-[var(--content)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span><strong class="text-[var(--foreground)]">传送：</strong>鼠标左键 / 右键 / 空格键（瞬间闪现，冷却 0.2 秒；这是唯一的移动方式）</span>
-          <span><strong class="text-[var(--foreground)]">视角：</strong>鼠标拖动平移查看 · 滚轮或右上角 +/- 缩放（行动中相机跟随小黑）</span>
-          <span><strong class="text-[var(--foreground)]">重开：</strong>R 键</span>
+          <span class="desktop-hint"><strong class="text-[var(--foreground)]">传送：</strong>鼠标左键 / 右键 / 空格键（冷却 0.2 秒）</span>
+          <span class="desktop-hint"><strong class="text-[var(--foreground)]">视角：</strong>拖动平移 · 滚轮或 +/- 缩放</span>
+          <span class="desktop-hint"><strong class="text-[var(--foreground)]">控制：</strong>Esc / P 暂停 · R 重开</span>
+          <span class="touch-hint"><strong class="text-[var(--foreground)]">触屏：</strong>单指轻点闪现 · 单指拖动平移 · 双指捏合缩放</span>
         </div>
         <div id="hud-recovery-status" class="font-medium text-[var(--foreground)]">
           状态：等待配置开局
         </div>
       </div>
 
-      <!-- 1. 开局前参数设置弹窗（必须选完参数才能开始进入布置） -->
+      <!-- 1. 开局前参数设置弹窗（必须选完参数才能开始） -->
       <div id="modal-config" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-sm overflow-y-auto">
         <div class="w-full max-w-2xl bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl p-4 sm:p-6 my-auto">
           <div class="flex items-start justify-between gap-3 pb-3 border-b border-[var(--border)]">
             <div>
               <h2 class="text-lg sm:text-xl font-bold">开局参数设置</h2>
               <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
-                第 1 口钟（固定于冬冬处）与后出现的 4 口钟共用以下同一套波参数；调好后点击开始，进入布置出生点与 4 口钟位置的步骤
+                5 口钟共用同一套波参数；闯入冬冬 90m 警戒圈或印记首次被扫时，其余 4 口钟同时现身
               </p>
             </div>
-            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--content)] border border-[var(--border)] shrink-0">
-              5 钟同参 · z = 0
+            <span id="cfg-diff-badge" class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-teal-500/15 text-teal-300 border border-teal-500/40 shrink-0">
+              难度系数 ×1.00
             </span>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 py-4 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 py-3.5 text-xs">
+            <!-- 0. 游戏模式选择：标准冲榜 vs 自定义沙盒 -->
+            <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div id="mode-card-standard" role="button" tabindex="0" class="mode-card is-active">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-[var(--foreground)] text-sm">标准模式</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-500/20 text-teal-300 border border-teal-500/40">计入全球榜</span>
+                </div>
+                <p class="text-[var(--muted-foreground)] mt-1 leading-relaxed">
+                  采用官方公平阵型（经典/随机），一键直接开局，成绩自动参与全球实时排名。
+                </p>
+                <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                  <button id="btn-std-classic" type="button" class="preset-chip is-active">动漫经典阵型</button>
+                  <button id="btn-std-random" type="button" class="preset-chip">官方随机阵型</button>
+                </div>
+              </div>
+
+              <div id="mode-card-sandbox" role="button" tabindex="0" class="mode-card">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-[var(--foreground)] text-sm">自定义沙盒</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/35">仅本地记录</span>
+                </div>
+                <p class="text-[var(--muted-foreground)] mt-1 leading-relaxed">
+                  自由摆放出生点与 4 口撼地钟位置，也支持一键套用经典/随机布阵再微调，不上传全球榜。
+                </p>
+              </div>
+            </div>
+
             <!-- 1. 波的移动速度 -->
             <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-2">
               <div class="flex items-center justify-between">
@@ -503,10 +746,9 @@
               </div>
               <input id="cfg-tp-dist" type="range" min="10" max="80" step="5" value="30" class="w-full accent-[var(--primary)]" />
               <div class="text-[var(--muted-foreground)]">
-                局内可自由闪现 ≤ 此距离的任意位置（点多远闪多远），走到距冬冬小于此值即获胜。
+                局内可自由闪现 ≤ 此距离的任意位置；闯入冬冬 90 米警戒圈触发后 4 钟，进入距冬冬小于此值的救援圈即获胜。
               </div>
             </div>
-
           </div>
 
           <!-- 弹窗底部声音设置与开始按钮 -->
@@ -519,79 +761,95 @@
                 游戏音效：开
               </button>
             </div>
-            <button id="btn-start-game" type="button" class="px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-sm hover:opacity-90 transition cursor-pointer shadow">
-              开始（进入布置）
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-preview-setup" type="button" class="px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--content)] font-medium text-xs hover:opacity-85 transition cursor-pointer">
+                预览阵型
+              </button>
+              <button id="btn-start-game" type="button" class="px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-sm hover:opacity-90 transition cursor-pointer shadow">
+                立即开始救援
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
       <!-- 2. 结算弹窗（胜利 / 失败） -->
-      <div id="modal-result" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
-        <div class="result-card bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl p-5 text-center space-y-3.5 my-auto">
-          <div>
+      <div id="modal-result" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm">
+        <div class="result-card bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl p-4 sm:p-5 text-center my-auto relative">
+          <div class="shrink-0 pb-2.5">
+            <button id="btn-inspect-top" type="button" class="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+              查看现场
+            </button>
             <div id="result-badge" class="inline-flex px-3 py-1 rounded-full text-xs font-bold"></div>
             <h2 id="result-title" class="text-xl font-bold mt-2"></h2>
             <p id="result-desc" class="text-xs text-[var(--muted-foreground)] leading-relaxed mt-1"></p>
           </div>
 
-          <!-- 本次得分与当前历史排名 -->
-          <div class="score-hero">
-            <div>
-              <div class="text-xs text-[var(--muted-foreground)]">本次最终得分</div>
-              <div id="result-score" class="score-hero-num mt-0.5">0 分</div>
+          <div class="result-scroll-body">
+            <!-- 本次得分与当前历史排名 -->
+            <div class="score-hero">
+              <div>
+                <div class="text-xs text-[var(--muted-foreground)]">本次最终得分</div>
+                <div id="result-score" class="score-hero-num mt-0.5">0 分</div>
+              </div>
+              <div class="text-right space-y-1">
+                <div><span id="result-rank" class="rank-pill">第 1 名</span></div>
+                <div id="result-best" class="text-xs font-mono text-[var(--muted-foreground)]">历史最高：0 分</div>
+              </div>
             </div>
-            <div class="text-right space-y-1">
-              <div><span id="result-rank" class="rank-pill">第 1 名</span></div>
-              <div id="result-best" class="text-xs font-mono text-[var(--muted-foreground)]">历史最高：0 分</div>
+
+            <div class="grid grid-cols-2 gap-2.5 text-xs text-left">
+              <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+                <div class="text-[var(--muted-foreground)]">存活 / 用时</div>
+                <div id="result-time" class="text-sm font-mono font-bold mt-0.5">0.0 秒</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+                <div class="text-[var(--muted-foreground)]">难度系数</div>
+                <div id="result-diff" class="text-sm font-mono font-bold mt-0.5">×1.00</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+                <div class="text-[var(--muted-foreground)]">过程表现</div>
+                <div id="result-tp" class="text-xs font-mono font-semibold mt-0.5 leading-snug">-</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+                <div class="text-[var(--muted-foreground)]">得分明细</div>
+                <div id="result-breakdown" class="text-xs font-mono mt-0.5 leading-snug text-[var(--muted-foreground)]">-</div>
+              </div>
+            </div>
+
+            <!-- 双排行榜并列展示：全球实时排行榜（前 10 名 · 每人最高分） + 本地历史最高分排行榜 -->
+            <div class="lb-dual-grid">
+              <div class="leaderboard-box">
+                <div class="lb-header">
+                  <span class="font-bold text-[var(--foreground)]">全球榜 Top 10（每人最佳）</span>
+                  <span id="result-global-status" class="lb-header-status text-[var(--muted-foreground)] font-mono"><span class="lb-live-dot"></span>实时连接中</span>
+                </div>
+                <div id="result-sandbox-note" class="lb-sandbox-note hidden">
+                  当前为自定义沙盒模式，本局仅计入本地记录；切换「标准模式」即可上传全球实时榜。
+                </div>
+                <div class="lb-name-bar">
+                  <span>玩家名：</span>
+                  <input id="global-player-name" type="text" maxlength="20" class="lb-name-input" placeholder="输入昵称（自动保存）" />
+                </div>
+                <div id="result-global-leaderboard" class="lb-list"></div>
+              </div>
+
+              <div class="leaderboard-box">
+                <div class="lb-header">
+                  <span class="font-bold text-[var(--foreground)]">本地历史最高分排行榜</span>
+                  <span id="result-lb-count" class="lb-header-status text-[var(--muted-foreground)] font-mono">共 0 局</span>
+                </div>
+                <div id="result-leaderboard" class="lb-list"></div>
+              </div>
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2.5 text-xs text-left">
-            <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
-              <div class="text-[var(--muted-foreground)]">存活 / 用时</div>
-              <div id="result-time" class="text-sm font-mono font-bold mt-0.5">0.0 秒</div>
-            </div>
-            <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
-              <div class="text-[var(--muted-foreground)]">难度系数</div>
-              <div id="result-diff" class="text-sm font-mono font-bold mt-0.5">×1.00</div>
-            </div>
-            <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
-              <div class="text-[var(--muted-foreground)]">过程表现</div>
-              <div id="result-tp" class="text-xs font-mono font-semibold mt-0.5 leading-snug">-</div>
-            </div>
-            <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
-              <div class="text-[var(--muted-foreground)]">得分明细</div>
-              <div id="result-breakdown" class="text-xs font-mono mt-0.5 leading-snug text-[var(--muted-foreground)]">-</div>
-            </div>
-          </div>
-
-          <!-- 双排行榜并列展示：全球实时排行榜（前 10 名） + 本地历史最高分排行榜 -->
-          <div class="lb-dual-grid">
-            <div class="leaderboard-box">
-              <div class="lb-header">
-                <span class="font-bold text-[var(--foreground)]">全球实时排行榜（Top 10）</span>
-                <span id="result-global-status" class="text-[var(--muted-foreground)] font-mono"><span class="lb-live-dot"></span>实时连接中</span>
-              </div>
-              <div class="lb-name-bar">
-                <span>玩家名：</span>
-                <input id="global-player-name" type="text" maxlength="20" class="lb-name-input" placeholder="输入昵称（自动保存）" />
-              </div>
-              <div id="result-global-leaderboard" class="lb-list"></div>
-            </div>
-
-            <div class="leaderboard-box">
-              <div class="lb-header">
-                <span class="font-bold text-[var(--foreground)]">本地历史最高分排行榜</span>
-                <span id="result-lb-count" class="text-[var(--muted-foreground)] font-mono">共 0 局</span>
-              </div>
-              <div id="result-leaderboard" class="lb-list"></div>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+          <div class="result-footer flex flex-wrap items-center justify-center gap-2.5">
             <button id="btn-retry-same" type="button" class="px-5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-xs hover:opacity-90 transition cursor-pointer">
               再玩一次（同参数）
+            </button>
+            <button id="btn-inspect-scene" type="button" class="px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] font-medium text-xs hover:opacity-85 transition cursor-pointer">
+              查看战局现场
             </button>
             <button id="btn-retry-config" type="button" class="px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] font-medium text-xs hover:opacity-85 transition cursor-pointer">
               调整参数重新开始
@@ -621,11 +879,11 @@
     const REF_VIEW_W = 340;
     const REF_VIEW_H = 200;
     const MIN_SPAWN_DIST = 200; // 出生点距冬冬至少 200 米
-    const LATE_BELL_TRIGGER_DIST = 30; // 进入冬冬周围 30 米内时触发后 4 口钟出现
+    const LATE_BELL_TRIGGER_DIST = 90; // 进入冬冬周围 90 米警戒圈时触发后 4 口钟出现
     const ZOOM_MIN = 0.12;
     const ZOOM_MAX = 8;
     const ZOOM_STEP = 1.25;
-    const RE_SELECT_PX = 16; // 点击已放置位置重选的屏幕像素半径
+    const RE_SELECT_PX = 20; // 点击已放置位置重选的屏幕像素半径（兼顾触屏）
 
     const DONGDONG_POS = { x: 85, y: 0 };
     const PLAYER_SPEED = 14;         // 小黑行走速度（米/秒）
@@ -659,6 +917,8 @@
     // 玩家可配参数与全局游戏状态
     // =========================================================================
     const config = {
+      mode: 'standard',          // 'standard'（计入全球榜） | 'sandbox'（自定义自由摆钟·仅本地）
+      standardLayout: 'classic', // 'classic'（动漫经典阵型） | 'random'（官方随机阵型）
       bellCount: 5,
       interval: 3.5,
       samePlane: false,
@@ -676,6 +936,8 @@
 
     const game = {
       phase: 'config', // 'config' | 'setup' | 'playing' | 'won' | 'lost'
+      paused: false,
+      inspectingResult: false,
       elapsed: 0,
       player: {
         x: DONGDONG_POS.x - MIN_SPAWN_DIST,
@@ -694,6 +956,7 @@
         selectedSlot: 0,                 // 0 = 小黑出生点，1..4 = 2~5号钟，null = 全部选完
         warnMsg: ''
       },
+      lastSandboxSetup: null,            // 记忆上次沙盒自定义阵型，切回改参数不必每次重摆
       initialSpawnDist: MIN_SPAWN_DIST,
       stats: {
         safeTpCount: 0,
@@ -705,6 +968,15 @@
       waves: [],
       effects: [], // 原地残影、消散环、落点涟漪、庆祝粒子等
       hitInfo: null,
+      hitFreeze: {
+        active: false,
+        remain: 0,
+        duration: 0.75,
+        won: false,
+        scoreData: null,
+        lbResult: null
+      },
+      lastResultCache: null, // 保存本局结算信息，方便“查看现场”后切回结算框
       mouseWorld: { x: 0, y: 0, inside: false },
       keys: new Set(),
       lastTime: 0
@@ -807,7 +1079,7 @@
       }
 
       function tickBgmNote() {
-        if (!canBgm() || (game.phase !== 'playing' && game.phase !== 'intro')) return;
+        if (!canBgm() || game.paused || (game.phase !== 'playing' && game.phase !== 'intro')) return;
         const freq = melody[noteIdx % melody.length];
         noteIdx += 1;
         playTone(freq, 0.65, 'sine', 0.024, freq * 0.995);
@@ -829,7 +1101,7 @@
       }
 
       function syncBgm() {
-        if (canBgm() && (game.phase === 'playing' || game.phase === 'intro')) {
+        if (canBgm() && !game.paused && (game.phase === 'playing' || game.phase === 'intro')) {
           if (!bgmTimer) startBgm();
         } else {
           stopBgm();
@@ -1008,6 +1280,88 @@
         });
       }
       SoundEngine.playBell();
+    }
+
+    // 动漫经典阵型（官方标准阵型之一）：210m 起跳，4 口钟立体包围在冬冬与突进路径四周
+    function generateClassicLayout() {
+      return {
+        spawn: { x: DONGDONG_POS.x - 210, y: DONGDONG_POS.y },
+        bells: [
+          { x: DONGDONG_POS.x - 68, y: DONGDONG_POS.y - 54 }, // 2号 D (+76.3m)
+          { x: DONGDONG_POS.x - 38, y: DONGDONG_POS.y + 46 }, // 3号 C (+36.4m)
+          { x: DONGDONG_POS.x - 102, y: DONGDONG_POS.y + 52 }, // 4号 E (-34.8m)
+          { x: DONGDONG_POS.x + 28, y: DONGDONG_POS.y - 60 }   // 5号 B (-105.8m)
+        ]
+      };
+    }
+
+    // 官方随机阵型：出生点随机在 210~230m 外，4 口钟均匀随机分布在冬冬 45~120m 四个扇区（保证公平且均有压迫感）
+    function generateRandomLayout() {
+      const baseAngle = Math.random() * Math.PI * 2;
+      const spawnDist = 210 + Math.random() * 20;
+      const spawn = {
+        x: DONGDONG_POS.x + Math.cos(baseAngle) * spawnDist,
+        y: DONGDONG_POS.y + Math.sin(baseAngle) * spawnDist
+      };
+      // 以“冬冬 -> 出生点”方向为基准，4 个象限各随机放 1 口钟，确保前方拦截与侧翼包抄兼备
+      const sectorOffsets = [
+        -0.55 + (Math.random() - 0.5) * 0.45,
+        0.55 + (Math.random() - 0.5) * 0.45,
+        -1.55 + (Math.random() - 0.5) * 0.55,
+        1.55 + (Math.random() - 0.5) * 0.55
+      ];
+      // 打乱分配给 2~5 号钟
+      for (let i = sectorOffsets.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = sectorOffsets[i];
+        sectorOffsets[i] = sectorOffsets[j];
+        sectorOffsets[j] = tmp;
+      }
+      const bells = [];
+      for (let i = 0; i < LATE_BELL_DEFS.length; i++) {
+        let placed = null;
+        for (let attempt = 0; attempt < 20; attempt++) {
+          const ang = baseAngle + sectorOffsets[i] + (attempt > 0 ? (Math.random() - 0.5) * 0.4 : 0);
+          const rad = 45 + Math.random() * 75;
+          const bx = DONGDONG_POS.x + Math.cos(ang) * rad;
+          const by = DONGDONG_POS.y + Math.sin(ang) * rad;
+          const tooClose = bells.some(o => Math.hypot(o.x - bx, o.y - by) < 35);
+          if (!tooClose) {
+            placed = { x: bx, y: by };
+            break;
+          }
+        }
+        if (!placed) {
+          const ang = baseAngle + sectorOffsets[i];
+          placed = {
+            x: DONGDONG_POS.x + Math.cos(ang) * 72,
+            y: DONGDONG_POS.y + Math.sin(ang) * 72
+          };
+        }
+        bells.push(placed);
+      }
+      return { spawn, bells };
+    }
+
+    function applyLayoutToSetup(layout, rememberSandbox) {
+      game.setup.spawn = { x: layout.spawn.x, y: layout.spawn.y };
+      game.setup.bells = layout.bells.map(p => ({ x: p.x, y: p.y }));
+      game.setup.selectedSlot = null;
+      game.setup.warnMsg = '';
+      game.player.x = layout.spawn.x;
+      game.player.y = layout.spawn.y;
+      game.player.facing = Math.atan2(DONGDONG_POS.y - layout.spawn.y, DONGDONG_POS.x - layout.spawn.x);
+      if (rememberSandbox && config.mode === 'sandbox') {
+        saveLastSandboxSetup();
+      }
+    }
+
+    function saveLastSandboxSetup() {
+      if (config.mode !== 'sandbox' || !isSetupComplete()) return;
+      game.lastSandboxSetup = {
+        spawn: { x: game.setup.spawn.x, y: game.setup.spawn.y },
+        bells: game.setup.bells.map(p => ({ x: p.x, y: p.y }))
+      };
     }
 
     // 出生点距冬冬最小安全距离：至少 200 米（开局时尚未出波，出生时不在任何波范围内）
@@ -1191,6 +1545,7 @@
           id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
           score: scoreData.totalScore,
           won: Boolean(scoreData.won),
+          mode: cfg.mode || 'standard',
           diffMult: Number(scoreData.difficultyMult.toFixed(2)),
           waveSpeed: cfg.waveSpeed,
           interval: cfg.interval,
@@ -1219,12 +1574,13 @@
     })();
 
     // =========================================================================
-    // Supabase 全球实时排行榜（仅使用 Publishable key，支持自动上传与实时推送刷新）
+    // Supabase 全球实时排行榜（仅标准模式上传，每人仅展示最高分，支持视图与客户端双兜底）
     // =========================================================================
     const GlobalLeaderboard = (() => {
       const SUPABASE_URL = 'https://rmruimwrhulopglvmgfm.supabase.co';
       const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_VdR_sWFwHmL8hB6hQjzb6Q_Qkr3BIaL';
       const TABLE_ENDPOINT = `${SUPABASE_URL}/rest/v1/leaderboard`;
+      const TOP_PLAYERS_ENDPOINT = `${SUPABASE_URL}/rest/v1/leaderboard_top_players`;
       const REALTIME_WS_URL = `wss://rmruimwrhulopglvmgfm.supabase.co/realtime/v1/websocket?apikey=${encodeURIComponent(SUPABASE_PUBLISHABLE_KEY)}&vsn=1.0.0`;
       const NAME_STORAGE_KEY = 'dongdong_rescue_plan5_player_name_v1';
 
@@ -1232,6 +1588,7 @@
       let lastUploadedId = null;
       let statusText = '实时连接中...';
       let statusWarn = false;
+      let useTopPlayersView = true;
       let ws = null;
       let hbTimer = null;
       let reconnectTimer = null;
@@ -1239,6 +1596,28 @@
       let msgRef = 1;
       let onUpdateCallback = null;
       let fallbackName = `小黑#${Math.floor(1000 + Math.random() * 9000)}`;
+
+      function dedupeBestByPlayer(rows) {
+        if (!Array.isArray(rows)) return [];
+        const sorted = rows.slice().sort((a, b) => {
+          const scoreDiff = Number(b.score || 0) - Number(a.score || 0);
+          if (scoreDiff !== 0) return scoreDiff;
+          if (Boolean(a.is_win) !== Boolean(b.is_win)) return (b.is_win ? 1 : 0) - (a.is_win ? 1 : 0);
+          const timeDiff = Number(a.elapsed_sec || 0) - Number(b.elapsed_sec || 0);
+          if (timeDiff !== 0) return timeDiff;
+          return String(a.created_at || '').localeCompare(String(b.created_at || ''));
+        });
+        const seen = new Set();
+        const bestList = [];
+        for (const row of sorted) {
+          const key = String(row.player_name || '匿名小黑').trim().toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          bestList.push(row);
+          if (bestList.length >= 10) break;
+        }
+        return bestList;
+      }
 
       function getPlayerName() {
         try {
@@ -1274,14 +1653,37 @@
 
       async function fetchTop10() {
         try {
-          const query = '?select=id,player_name,score,difficulty_mult,elapsed_sec,is_win,created_at&order=score.desc,is_win.desc,elapsed_sec.asc,created_at.asc&limit=10';
-          const resp = await fetch(`${TABLE_ENDPOINT}${query}`, {
-            method: 'GET',
-            headers: {
-              'apikey': SUPABASE_PUBLISHABLE_KEY,
-              'Accept': 'application/json'
+          const selectCols = 'select=id,player_name,score,difficulty_mult,elapsed_sec,is_win,created_at&order=score.desc,is_win.desc,elapsed_sec.asc,created_at.asc';
+          let resp = null;
+          let usedView = false;
+
+          if (useTopPlayersView) {
+            resp = await fetch(`${TOP_PLAYERS_ENDPOINT}?${selectCols}&limit=10`, {
+              method: 'GET',
+              headers: {
+                'apikey': SUPABASE_PUBLISHABLE_KEY,
+                'Accept': 'application/json'
+              }
+            });
+            if (resp.ok) {
+              usedView = true;
+            } else if (resp.status === 404) {
+              // 尚未运行升级版建表视图时，自动降级至原表客户端去重
+              useTopPlayersView = false;
+              resp = null;
             }
-          });
+          }
+
+          if (!resp) {
+            resp = await fetch(`${TABLE_ENDPOINT}?${selectCols}&limit=150`, {
+              method: 'GET',
+              headers: {
+                'apikey': SUPABASE_PUBLISHABLE_KEY,
+                'Accept': 'application/json'
+              }
+            });
+          }
+
           if (!resp.ok) {
             const errBody = await resp.text().catch(() => '');
             if (resp.status === 404 || errBody.includes('PGRST205') || errBody.includes('leaderboard')) {
@@ -1296,7 +1698,7 @@
           }
           const rows = await resp.json();
           if (Array.isArray(rows)) {
-            cachedTop10 = rows;
+            cachedTop10 = usedView ? rows.slice(0, 10) : dedupeBestByPlayer(rows);
             if (statusWarn || statusText === '实时连接中...' || statusText.startsWith('同步异常') || statusText === '等待建表') {
               statusText = ws && ws.readyState === WebSocket.OPEN ? '实时在线' : '在线同步';
               statusWarn = false;
@@ -1339,6 +1741,8 @@
             const errBody = await resp.text().catch(() => '');
             if (resp.status === 404 || errBody.includes('PGRST205') || errBody.includes('leaderboard')) {
               statusText = '等待建表';
+            } else if (resp.status === 401 || resp.status === 403 || errBody.includes('row-level security')) {
+              statusText = '成绩校验未通过';
             } else {
               statusText = `上传失败(${resp.status})`;
             }
@@ -1358,6 +1762,14 @@
           statusWarn = true;
           notifyUI();
         }
+      }
+
+      function markSandboxSkipped() {
+        lastUploadedId = null;
+        if (!statusWarn) {
+          statusText = ws && ws.readyState === WebSocket.OPEN ? '沙盒未上传 · 实时在线' : '沙盒未上传';
+        }
+        notifyUI();
       }
 
       function connectRealtime() {
@@ -1453,6 +1865,7 @@
         setPlayerName,
         fetchTop10,
         submitRun,
+        markSandboxSkipped,
         startLiveSync,
         getState: () => ({ top10: cachedTop10, lastUploadedId, statusText, statusWarn })
       };
@@ -1614,8 +2027,64 @@
       return getNextEmptySlot() === null;
     }
 
-    // 进入布置模式：先选小黑出生点，再依次选后出现的 4 口钟位置，波尚未出现
-    function enterSetupMode() {
+    function cancelHitFreeze() {
+      game.hitFreeze.active = false;
+      game.hitFreeze.remain = 0;
+      game.hitFreeze.scoreData = null;
+      game.hitFreeze.lbResult = null;
+    }
+
+    function setPaused(paused) {
+      if (paused && (game.phase !== 'playing' || game.hitFreeze.active)) return;
+      game.paused = Boolean(paused);
+      if (elPauseOverlay) {
+        elPauseOverlay.classList.toggle('hidden', !game.paused);
+      }
+      if (elBtnPause) {
+        elBtnPause.textContent = game.paused ? '继续' : '暂停';
+      }
+      SoundEngine.syncBgm();
+      updateHud();
+      renderScene();
+    }
+
+    function openInspectMode() {
+      if (game.phase !== 'won' && game.phase !== 'lost') return;
+      game.inspectingResult = true;
+      elModalResult.classList.add('hidden');
+      if (elInspectBanner) elInspectBanner.classList.remove('hidden');
+      view.manualPan = true;
+      if (game.hitInfo) {
+        view.camX = game.hitInfo.x;
+        view.camY = game.hitInfo.y;
+      }
+      renderScene();
+    }
+
+    function closeInspectMode() {
+      game.inspectingResult = false;
+      if (elInspectBanner) elInspectBanner.classList.add('hidden');
+      if (game.lastResultCache && (game.phase === 'won' || game.phase === 'lost')) {
+        elModalResult.classList.remove('hidden');
+      }
+    }
+
+    function flushHitFreezeToModal() {
+      if (!game.hitFreeze.active) return;
+      const { won, scoreData, lbResult } = game.hitFreeze;
+      cancelHitFreeze();
+      game.lastResultCache = { won, scoreData, lbResult };
+      showResultModal(won, scoreData, lbResult);
+    }
+
+    // 进入准备/布置模式：标准模式直接载入官方阵型供预览或切换，沙盒模式恢复上次阵型或自由点击布置
+    function enterSetupMode(forceFreshLayout) {
+      cancelHitFreeze();
+      game.paused = false;
+      game.inspectingResult = false;
+      if (elPauseOverlay) elPauseOverlay.classList.add('hidden');
+      if (elInspectBanner) elInspectBanner.classList.add('hidden');
+
       game.elapsed = 0;
       game.hitInfo = null;
       game.waves = [];
@@ -1630,12 +2099,20 @@
       };
       game.phase = 'setup';
 
-      // 初始视角对准冬冬，并自动缩放到能看清 ≥200m 最小出生圈，方便直接点选或继续拖移缩放
+      if (config.mode === 'standard') {
+        const layout = config.standardLayout === 'random' ? generateRandomLayout() : generateClassicLayout();
+        applyLayoutToSetup(layout, false);
+      } else if (!forceFreshLayout && game.lastSandboxSetup) {
+        applyLayoutToSetup(game.lastSandboxSetup, false);
+      }
+
+      // 初始视角对准冬冬，并自动缩放到能看清 ≥200m 最小出生圈（窄屏多留些边距避免出生点标签贴边）
       view.manualPan = true;
       view.camX = DONGDONG_POS.x;
       view.camY = DONGDONG_POS.y;
       const minR = getMinSpawnDist(config);
-      const fitScale = Math.min(viewMetrics.width, viewMetrics.height) / (minR * 2.5);
+      const fitPadding = viewMetrics.width < 680 ? 2.85 : 2.5;
+      const fitScale = Math.min(viewMetrics.width, viewMetrics.height) / (minR * fitPadding);
       const fitZoom = Math.min(1, Math.max(ZOOM_MIN, fitScale / viewMetrics.baseScale));
       setZoom(fitZoom);
 
@@ -1648,9 +2125,24 @@
     // 布置完成后点击「开始救援」正式开局（或用已布置好的点位重开本局）
     function startRescueFromSetup() {
       if (!isSetupComplete()) {
-        enterSetupMode();
-        return;
+        if (config.mode === 'standard') {
+          const layout = config.standardLayout === 'random' ? generateRandomLayout() : generateClassicLayout();
+          applyLayoutToSetup(layout, false);
+        } else {
+          enterSetupMode();
+          return;
+        }
       }
+      if (config.mode === 'sandbox') {
+        saveLastSandboxSetup();
+      }
+      cancelHitFreeze();
+      game.paused = false;
+      game.inspectingResult = false;
+      game.lastResultCache = null;
+      if (elPauseOverlay) elPauseOverlay.classList.add('hidden');
+      if (elInspectBanner) elInspectBanner.classList.add('hidden');
+
       const sp = game.setup.spawn;
       game.elapsed = 0;
       game.hitInfo = null;
@@ -1698,6 +2190,12 @@
     }
 
     function resetMatch(enterSetup) {
+      cancelHitFreeze();
+      game.paused = false;
+      game.inspectingResult = false;
+      if (elPauseOverlay) elPauseOverlay.classList.add('hidden');
+      if (elInspectBanner) elInspectBanner.classList.add('hidden');
+
       if (enterSetup) {
         enterSetupMode();
         return;
@@ -1719,7 +2217,7 @@
     }
 
     function executeTeleport(fromMouseClick) {
-      if (game.phase !== 'playing') return;
+      if (game.phase !== 'playing' || game.paused) return;
       const p = game.player;
       if (p.shortCooldown > 0) return;
 
@@ -1786,7 +2284,7 @@
       }
       recordPlayProgress();
 
-      // 条件二：进入冬冬周围 30 米内时，不管有没有扫到影子，剩下 4 口钟同时出现
+      // 条件二：进入冬冬周围 90 米警戒圈内时，不管有没有扫到影子，剩下 4 口钟同时出现
       const distAfterTp = Math.hypot(p.x - DONGDONG_POS.x, p.y - DONGDONG_POS.y);
       if (!game.lateBellsSpawned && distAfterTp <= LATE_BELL_TRIGGER_DIST) {
         triggerLateBells();
@@ -1806,6 +2304,8 @@
 
     function triggerWin() {
       game.phase = 'won';
+      game.paused = false;
+      if (elPauseOverlay) elPauseOverlay.classList.add('hidden');
       SoundEngine.syncBgm();
       SoundEngine.playWin();
 
@@ -1825,30 +2325,81 @@
 
       const scoreData = computeFinalScore(true, game.elapsed, config);
       const lbResult = LeaderboardStore.recordRun(scoreData, game.elapsed, config);
-      showResultModal(true, scoreData, lbResult);
-      GlobalLeaderboard.submitRun(scoreData, game.elapsed);
+      if (config.mode === 'standard') {
+        GlobalLeaderboard.submitRun(scoreData, game.elapsed);
+      } else {
+        GlobalLeaderboard.markSandboxSkipped();
+      }
+
+      // 短暂庆祝定格 0.55s 再弹出结算弹窗，让胜利火花完整呈现
+      game.hitFreeze = {
+        active: true,
+        remain: 0.55,
+        duration: 0.55,
+        won: true,
+        scoreData,
+        lbResult
+      };
+      updateHud();
     }
 
     function triggerLoss(wave, markPos) {
       game.phase = 'lost';
+      game.paused = false;
+      if (elPauseOverlay) elPauseOverlay.classList.add('hidden');
       game.hitInfo = {
         x: markPos ? markPos.x : game.player.x,
         y: markPos ? markPos.y : game.player.y,
         hitShadow: !!markPos,
         bellId: wave.bellId,
-        bellZ: wave.z
+        bellZ: wave.z,
+        waveUid: wave.uid || null,
+        waveX: wave.x,
+        waveY: wave.y,
+        waveR: wave.currR2d
       };
       SoundEngine.syncBgm();
       SoundEngine.playHit();
       const scoreData = computeFinalScore(false, game.elapsed, config);
       const lbResult = LeaderboardStore.recordRun(scoreData, game.elapsed, config);
-      showResultModal(false, scoreData, lbResult);
-      GlobalLeaderboard.submitRun(scoreData, game.elapsed);
+      if (config.mode === 'standard') {
+        GlobalLeaderboard.submitRun(scoreData, game.elapsed);
+      } else {
+        GlobalLeaderboard.markSandboxSkipped();
+      }
+
+      // 受击定格 0.75s，高亮致命探测波与命中点，让玩家看清死因后再弹出结算
+      game.hitFreeze = {
+        active: true,
+        remain: 0.75,
+        duration: 0.75,
+        won: false,
+        scoreData,
+        lbResult
+      };
+      updateHud();
     }
 
     function stepSimulation(dt) {
+      if (game.hitFreeze.active) {
+        if (game.hitFreeze.won) {
+          updateEffects(dt);
+        }
+        game.hitFreeze.remain -= dt;
+        if (game.hitFreeze.remain <= 0) {
+          flushHitFreezeToModal();
+        }
+        return;
+      }
+
       if (game.phase !== 'playing') {
-        updateEffects(dt);
+        if (game.phase === 'won') {
+          updateEffects(dt);
+        }
+        return;
+      }
+
+      if (game.paused) {
         return;
       }
 
@@ -1859,7 +2410,7 @@
         p.shortCooldown = Math.max(0, p.shortCooldown - dt);
       }
 
-      // 条件二：小黑进入冬冬周围 30 米内时，剩下 4 口钟同时出现（同时用掉免失败机会）
+      // 条件二：小黑进入冬冬周围 90 米警戒圈内时，剩下 4 口钟同时出现（同时用掉免失败机会）
       const distToDongdongNow = Math.hypot(p.x - DONGDONG_POS.x, p.y - DONGDONG_POS.y);
       if (!game.lateBellsSpawned && distToDongdongNow <= LATE_BELL_TRIGGER_DIST) {
         triggerLateBells();
@@ -2176,14 +2727,21 @@
 
       ctx2d.textBaseline = 'alphabetic';
       ctx2d.fillStyle = isHoverReselect ? pal.tpPreview : pal.muted;
-      ctx2d.font = 'bold 11px sans-serif';
+      const compactLabel = scale < 1.35;
+      ctx2d.font = compactLabel ? 'bold 10px sans-serif' : 'bold 11px sans-serif';
       const zTag = z === 0 ? '0m' : `${z > 0 ? '+' : ''}${z}m`;
       const ddCoreR = Math.max(10.5, 2.2 * scale);
-      const labelY = isFixedFirst ? bsY + ddCoreR + 13 : bsY - 12;
-      ctx2d.fillText(`${num}号·${id}(${zTag})`, bsX, labelY);
+      let labelY = bsY - 12;
+      if (isFixedFirst) {
+        labelY = bsY + ddCoreR + 13;
+      } else if (compactLabel && worldY > DONGDONG_POS.y + 8) {
+        labelY = bsY + 18;
+      }
+      const labelText = compactLabel ? `${num}·${id}` : `${num}号·${id}(${zTag})`;
+      ctx2d.fillText(labelText, bsX, labelY);
       if (isHoverReselect) {
         ctx2d.fillStyle = pal.tpPreview;
-        ctx2d.fillText('点击重选', bsX, bsY + 20);
+        ctx2d.fillText('点击重选', bsX, labelY > bsY ? bsY - 12 : bsY + 20);
       }
       ctx2d.restore();
     }
@@ -2196,6 +2754,22 @@
 
       ctx2d.fillStyle = pal.bg;
       ctx2d.fillRect(0, 0, width, height);
+
+      // 受击定格初期轻微震屏（前 0.25s）
+      let shakeX = 0;
+      let shakeY = 0;
+      if (game.hitFreeze.active && !game.hitFreeze.won) {
+        const passed = game.hitFreeze.duration - game.hitFreeze.remain;
+        if (passed >= 0 && passed < 0.25) {
+          const amp = (1 - passed / 0.25) * 6.5;
+          shakeX = Math.sin(passed * 110) * amp;
+          shakeY = Math.cos(passed * 130) * amp;
+        }
+      }
+      ctx2d.save();
+      if (shakeX !== 0 || shakeY !== 0) {
+        ctx2d.translate(shakeX, shakeY);
+      }
 
       // 无限大网格：内联坐标换算并合并为单次路径批量绘制（零临时对象分配）
       const wLeft = (0 - offsetX) / scale + camX;
@@ -2275,6 +2849,35 @@
         }
       }
 
+      // 90m 警戒圈（单虚线）：闯入此圈即触发其余 4 口撼地钟同时现身
+      const alertRadiusPx = LATE_BELL_TRIGGER_DIST * scale;
+      if (circleIntersectsView(ddX, ddY, alertRadiusPx, width, height, 24)) {
+        ctx2d.save();
+        ctx2d.setLineDash([8, 6]);
+        if (!game.lateBellsSpawned) {
+          ctx2d.strokeStyle = 'rgba(244, 63, 94, 0.72)';
+          ctx2d.lineWidth = 1.6;
+        } else {
+          ctx2d.strokeStyle = 'rgba(148, 163, 184, 0.26)';
+          ctx2d.lineWidth = 1.1;
+        }
+        ctx2d.beginPath();
+        appendVisibleRingArc(ctx2d, ddX, ddY, alertRadiusPx, width, height);
+        ctx2d.stroke();
+        ctx2d.setLineDash([]);
+        const alertLabelY = ddY - alertRadiusPx - 8;
+        if (ddX >= -140 && ddX <= width + 140 && alertLabelY >= -18 && alertLabelY <= height + 18) {
+          ctx2d.fillStyle = !game.lateBellsSpawned ? pal.wavePlane : pal.muted;
+          ctx2d.font = 'bold 11px sans-serif';
+          ctx2d.textAlign = 'center';
+          const alertText = !game.lateBellsSpawned
+            ? `警戒圈 (${LATE_BELL_TRIGGER_DIST}m · 闯入触发4钟)`
+            : `警戒圈 (${LATE_BELL_TRIGGER_DIST}m · 5钟已激活)`;
+          ctx2d.fillText(alertText, ddX, alertLabelY);
+        }
+        ctx2d.restore();
+      }
+
       // 冬冬救援圈与本体（严格按视口裁剪，中心与 1 号钟严格同一点）
       if (circleIntersectsView(ddX, ddY, winRadiusPx, width, height, 24)) {
         ctx2d.save();
@@ -2319,7 +2922,7 @@
         ctx2d.restore();
       }
 
-      const hoveredSlot = (game.phase === 'setup' && game.mouseWorld.inside && !pointer.dragging)
+      const hoveredSlot = (game.phase === 'setup' && config.mode === 'sandbox' && game.mouseWorld.inside && !pointer.dragging)
         ? findPlacedSlotAtScreen(view.mouseSX, view.mouseSY)
         : null;
 
@@ -2402,7 +3005,32 @@
 
         const ratio = eff.life / eff.maxLife;
         if (eff.type === 'afterimage') {
-          drawCatSilhouette(esX, esY, Math.max(6, PLAYER_RADIUS * 2.3 * scale), eff.facing, 0, ratio * 0.45, pal);
+          const shadowR = Math.max(6, PLAYER_RADIUS * 2.3 * scale);
+          drawCatSilhouette(esX, esY, shadowR, eff.facing, 0, Math.max(0.18, ratio * 0.55), pal);
+          // 1 秒印记倒计时圆弧（一阶段青色，二阶段 5 钟激活后变红橙警示色）
+          const ringR = shadowR + 6;
+          const isFatalStage = game.lateBellsSpawned;
+          const ringColor = isFatalStage ? '#fb7185' : pal.tpPreview;
+          ctx2d.save();
+          ctx2d.strokeStyle = isFatalStage ? 'rgba(251, 113, 133, 0.22)' : 'rgba(45, 212, 191, 0.20)';
+          ctx2d.lineWidth = 2;
+          ctx2d.beginPath();
+          ctx2d.arc(esX, esY, ringR, 0, Math.PI * 2);
+          ctx2d.stroke();
+
+          ctx2d.strokeStyle = ringColor;
+          ctx2d.globalAlpha = Math.max(0.35, Math.min(1, ratio * 1.1));
+          ctx2d.lineWidth = 2.4;
+          ctx2d.lineCap = 'round';
+          ctx2d.beginPath();
+          ctx2d.arc(esX, esY, ringR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          ctx2d.stroke();
+
+          ctx2d.fillStyle = ringColor;
+          ctx2d.font = 'bold 10px ui-monospace, Menlo, monospace';
+          ctx2d.textAlign = 'center';
+          ctx2d.fillText(`${eff.life.toFixed(1)}s`, esX, esY + ringR + 11);
+          ctx2d.restore();
         } else if (eff.type === 'vanish') {
           const rad = Math.max(2, ratio * 18);
           ctx2d.save();
@@ -2476,8 +3104,8 @@
           }
         }
 
-        // 布置模式鼠标跟随预览
-        if (game.mouseWorld.inside && !pointer.dragging && hoveredSlot === null && game.setup.selectedSlot !== null) {
+        // 布置模式鼠标跟随预览（仅自定义沙盒模式）
+        if (config.mode === 'sandbox' && game.mouseWorld.inside && !pointer.dragging && hoveredSlot === null && game.setup.selectedSlot !== null) {
           const mw = game.mouseWorld;
           const msX = offsetX + (mw.x - camX) * scale;
           const msY = offsetY + (mw.y - camY) * scale;
@@ -2546,15 +3174,16 @@
           ctx2d.restore();
         }
 
-        if (game.mouseWorld.inside && game.phase === 'playing' && !pointer.dragging) {
+        if (game.mouseWorld.inside && game.phase === 'playing' && !game.paused && !pointer.dragging) {
           const dest = computeTeleportDestination(p.x, p.y, game.mouseWorld.x, game.mouseWorld.y, config.maxTeleportDist);
           if (dest.actualDist >= 0.4) {
             const dsX = offsetX + (dest.x - camX) * scale;
             const dsY = offsetY + (dest.y - camY) * scale;
+            const onCd = p.shortCooldown > 0;
             ctx2d.save();
             ctx2d.setLineDash([3, 4]);
-            ctx2d.strokeStyle = pal.tpPreview;
-            ctx2d.globalAlpha = 0.78;
+            ctx2d.strokeStyle = onCd ? pal.muted : pal.tpPreview;
+            ctx2d.globalAlpha = onCd ? 0.45 : 0.78;
             ctx2d.lineWidth = 1.5;
             ctx2d.beginPath();
             ctx2d.moveTo(psX, psY);
@@ -2566,10 +3195,12 @@
             ctx2d.arc(dsX, dsY, 6, 0, Math.PI * 2);
             ctx2d.stroke();
 
-            ctx2d.fillStyle = pal.tpPreview;
+            ctx2d.fillStyle = onCd ? pal.muted : pal.tpPreview;
             ctx2d.font = 'bold 11px sans-serif';
             ctx2d.textAlign = 'left';
-            const distLabel = `闪现 ${dest.actualDist.toFixed(1)}m`;
+            const distLabel = onCd
+              ? `冷却 ${p.shortCooldown.toFixed(2)}s`
+              : `闪现 ${dest.actualDist.toFixed(1)}m`;
             ctx2d.fillText(distLabel, dsX + 9, dsY - 6);
             ctx2d.restore();
           }
@@ -2577,6 +3208,26 @@
 
         if (psX + catRadiusPx + 36 >= 0 && psX - catRadiusPx - 36 <= width && psY + catRadiusPx + 36 >= 0 && psY - catRadiusPx - 36 <= height) {
           drawCatSilhouette(psX, psY, catRadiusPx, p.facing, p.walkPhase, 1, pal);
+
+          // 0.2s 瞬移冷却弧形进度指示器
+          if (game.phase === 'playing' && p.shortCooldown > 0) {
+            const cdProgress = Math.max(0, Math.min(1, 1 - p.shortCooldown / 0.2));
+            const cdR = catRadiusPx + 6;
+            ctx2d.save();
+            ctx2d.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+            ctx2d.lineWidth = 2.4;
+            ctx2d.beginPath();
+            ctx2d.arc(psX, psY, cdR, 0, Math.PI * 2);
+            ctx2d.stroke();
+
+            ctx2d.strokeStyle = pal.tpPreview;
+            ctx2d.lineWidth = 2.6;
+            ctx2d.lineCap = 'round';
+            ctx2d.beginPath();
+            ctx2d.arc(psX, psY, cdR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cdProgress);
+            ctx2d.stroke();
+            ctx2d.restore();
+          }
 
           ctx2d.save();
           ctx2d.fillStyle = pal.text;
@@ -2588,15 +3239,139 @@
       }
 
       if (game.hitInfo) {
+        // 高亮致命那一道探测波
+        if (typeof game.hitInfo.waveR === 'number' && game.hitInfo.waveR !== null) {
+          const fwx = offsetX + (game.hitInfo.waveX - camX) * scale;
+          const fwy = offsetY + (game.hitInfo.waveY - camY) * scale;
+          const fwR = game.hitInfo.waveR * scale;
+          if (circleIntersectsView(fwx, fwy, fwR, width, height, 10)) {
+            ctx2d.save();
+            ctx2d.strokeStyle = '#ff3b5c';
+            ctx2d.lineWidth = 4;
+            ctx2d.shadowColor = '#ff3b5c';
+            ctx2d.shadowBlur = 12;
+            ctx2d.beginPath();
+            appendVisibleRingArc(ctx2d, fwx, fwy, fwR, width, height);
+            ctx2d.stroke();
+            ctx2d.restore();
+          }
+        }
+
         const hsX = offsetX + (game.hitInfo.x - camX) * scale;
         const hsY = offsetY + (game.hitInfo.y - camY) * scale;
-        if (hsX + 24 >= 0 && hsX - 24 <= width && hsY + 24 >= 0 && hsY - 24 <= height) {
+        if (hsX + 48 >= 0 && hsX - 48 <= width && hsY + 48 >= 0 && hsY - 48 <= height) {
+          const pulse = 1 + Math.sin(performance.now() * 0.016) * 0.14;
           ctx2d.save();
-          ctx2d.strokeStyle = pal.wavePlane;
+          ctx2d.strokeStyle = '#ff3b5c';
+          ctx2d.fillStyle = 'rgba(244, 63, 94, 0.22)';
           ctx2d.lineWidth = 3;
           ctx2d.beginPath();
-          ctx2d.arc(hsX, hsY, 18, 0, Math.PI * 2);
+          ctx2d.arc(hsX, hsY, 18 * pulse, 0, Math.PI * 2);
+          ctx2d.fill();
           ctx2d.stroke();
+
+          // 案发现场原因提示胶囊
+          const hitReason = game.hitInfo.hitShadow
+            ? `印记被钟 ${game.hitInfo.bellId} 扫中`
+            : `本体被钟 ${game.hitInfo.bellId} 扫中`;
+          ctx2d.font = 'bold 12px sans-serif';
+          const tw = ctx2d.measureText(hitReason).width;
+          const bw = tw + 18;
+          const bh = 24;
+          const bx = Math.max(8, Math.min(width - bw - 8, hsX - bw / 2));
+          const by = Math.max(8, hsY - 48);
+          ctx2d.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          ctx2d.strokeStyle = '#fb7185';
+          ctx2d.lineWidth = 1.5;
+          ctx2d.beginPath();
+          if (ctx2d.roundRect) {
+            ctx2d.roundRect(bx, by, bw, bh, 8);
+          } else {
+            ctx2d.rect(bx, by, bw, bh);
+          }
+          ctx2d.fill();
+          ctx2d.stroke();
+          ctx2d.fillStyle = '#fecdd3';
+          ctx2d.textAlign = 'center';
+          ctx2d.textBaseline = 'middle';
+          ctx2d.fillText(hitReason, bx + bw / 2, by + bh / 2);
+          ctx2d.restore();
+        }
+      }
+
+      // 闭合受击震屏 transform
+      ctx2d.restore();
+
+      // 画面边缘「冬冬方向箭头 + 距离指示器」（当冬冬超出当前视野时显示）
+      if (game.phase === 'playing' || game.phase === 'lost' || game.phase === 'won') {
+        const margin = 14;
+        const ddInView = ddX >= margin && ddX <= width - margin && ddY >= margin && ddY <= height - margin;
+        if (!ddInView) {
+          const cx = width * 0.5;
+          const cy = height * 0.5;
+          const dx = ddX - cx;
+          const dy = ddY - cy;
+          const ang = Math.atan2(dy, dx);
+          const padLeft = 58;
+          const padRight = 58;
+          const padTop = 54;
+          const padBottom = 42;
+          const halfW = Math.max(20, (width - padLeft - padRight) * 0.5);
+          const halfH = Math.max(20, (height - padTop - padBottom) * 0.5);
+          const boxCX = padLeft + halfW;
+          const boxCY = padTop + halfH;
+          const vx = ddX - boxCX;
+          const vy = ddY - boxCY;
+          const tx = Math.abs(vx) > 0.001 ? halfW / Math.abs(vx) : Infinity;
+          const ty = Math.abs(vy) > 0.001 ? halfH / Math.abs(vy) : Infinity;
+          const tEdge = Math.min(tx, ty, 1);
+          const ix = boxCX + vx * tEdge;
+          const iy = boxCY + vy * tEdge;
+
+          const distToDd = Math.hypot(p.x - DONGDONG_POS.x, p.y - DONGDONG_POS.y);
+          const label = `冬冬 ${Math.round(distToDd)}m`;
+
+          ctx2d.save();
+          ctx2d.translate(ix, iy);
+
+          // 暖橙色方向胶囊
+          ctx2d.font = 'bold 11px sans-serif';
+          const tw = ctx2d.measureText(label).width;
+          const pillW = tw + 24;
+          const pillH = 24;
+          ctx2d.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx2d.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+          ctx2d.lineWidth = 1.5;
+          ctx2d.beginPath();
+          if (ctx2d.roundRect) {
+            ctx2d.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 12);
+          } else {
+            ctx2d.rect(-pillW / 2, -pillH / 2, pillW, pillH);
+          }
+          ctx2d.fill();
+          ctx2d.stroke();
+
+          ctx2d.fillStyle = '#fdba74';
+          ctx2d.textAlign = 'center';
+          ctx2d.textBaseline = 'middle';
+          ctx2d.fillText(label, 0, 0.5);
+
+          // 胶囊外侧指向冬冬的小三角箭头（贴紧胶囊边缘）
+          const ca = Math.abs(Math.cos(ang));
+          const sa = Math.abs(Math.sin(ang));
+          const edgeDist = Math.min(
+            ca > 0.001 ? (pillW * 0.5) / ca : Infinity,
+            sa > 0.001 ? (pillH * 0.5) / sa : Infinity
+          );
+          const tipDist = edgeDist + 5;
+          ctx2d.rotate(ang);
+          ctx2d.fillStyle = '#fb923c';
+          ctx2d.beginPath();
+          ctx2d.moveTo(tipDist + 7, 0);
+          ctx2d.lineTo(tipDist - 2, -5);
+          ctx2d.lineTo(tipDist - 2, 5);
+          ctx2d.closePath();
+          ctx2d.fill();
           ctx2d.restore();
         }
       }
@@ -2638,12 +3413,27 @@
     const elHudDist = document.getElementById('hud-dist');
     const elHudTpCount = document.getElementById('hud-tp-count');
     const elHudRecovery = document.getElementById('hud-recovery-status');
+    const elHudModePill = document.getElementById('hud-mode-pill');
+    const elHudStagePill = document.getElementById('hud-stage-pill');
+    const elBtnPause = document.getElementById('btn-pause');
 
     const elModalConfig = document.getElementById('modal-config');
     const elModalResult = document.getElementById('modal-result');
     const elSetupBar = document.getElementById('setup-bar');
     const elSetupPrompt = document.getElementById('setup-prompt');
     const elBtnStartRescue = document.getElementById('btn-start-rescue');
+    const elBtnPresetClassic = document.getElementById('btn-preset-classic');
+    const elBtnPresetRandom = document.getElementById('btn-preset-random');
+    const elPauseOverlay = document.getElementById('pause-overlay');
+    const elInspectBanner = document.getElementById('inspect-banner');
+    const elCfgDiffBadge = document.getElementById('cfg-diff-badge');
+    const elModeCardStandard = document.getElementById('mode-card-standard');
+    const elModeCardSandbox = document.getElementById('mode-card-sandbox');
+    const elBtnStdClassic = document.getElementById('btn-std-classic');
+    const elBtnStdRandom = document.getElementById('btn-std-random');
+    const elBtnPreviewSetup = document.getElementById('btn-preview-setup');
+    const elBtnStartGame = document.getElementById('btn-start-game');
+    const elResultSandboxNote = document.getElementById('result-sandbox-note');
 
     const pointer = {
       down: false,
@@ -2653,6 +3443,19 @@
       lastSX: 0,
       lastSY: 0,
       dragging: false
+    };
+
+    const touchState = {
+      mode: 'none', // 'none' | 'single' | 'pinch'
+      hadPinch: false,
+      dragging: false,
+      startSX: 0,
+      startSY: 0,
+      lastSX: 0,
+      lastSY: 0,
+      pinchDist: 0,
+      pinchMidSX: 0,
+      pinchMidSY: 0
     };
 
     function updateSetupUI() {
@@ -2665,14 +3468,17 @@
       const slot = game.setup.selectedSlot;
       const minR = Math.ceil(getMinSpawnDist(config));
       let msg = '';
-      if (slot === 0) {
-        msg = `第 1 步：点击选择小黑出生点（距冬冬 ≥ ${minR}m 且在波范围外；可拖动平移、滚轮缩放）`;
+      if (config.mode === 'standard') {
+        const layoutLabel = config.standardLayout === 'random' ? '官方随机阵型' : '动漫经典阵型';
+        msg = `标准模式预览（${layoutLabel} · 计入全球榜）：可点右侧切换阵型，确认后点击「开始救援」`;
+      } else if (slot === 0) {
+        msg = `沙盒模式 · 第 1 步：点击选小黑出生点（≥ ${minR}m），或直接点右侧一键布阵`;
       } else if (slot >= 1 && slot <= 4) {
         const def = LATE_BELL_DEFS[slot - 1];
         const zStr = `${def.z > 0 ? '+' : ''}${def.z}m`;
-        msg = `第 ${slot + 1} 步：点击选择 ${def.num}号撼地钟 ${def.id} 的位置（高度 ${zStr}；1号钟固定在冬冬处 · 点已放位置可重选）`;
+        msg = `沙盒模式 · 第 ${slot + 1} 步：点击选 ${def.num}号钟 ${def.id}（${zStr}；点已放标记可重选，或一键布阵）`;
       } else {
-        msg = '布置完成：点已放标记可重新选择位置，确认后点右侧「开始救援」正式开始';
+        msg = '沙盒布置完成：点已放标记可微调位置，或直接点「开始救援」（仅计入本地记录）';
       }
       if (game.setup.warnMsg) {
         msg = `⚠ ${game.setup.warnMsg}`;
@@ -2686,7 +3492,7 @@
         : 'px-3.5 py-1 rounded-lg font-bold text-xs transition shrink-0 bg-slate-700 text-slate-400 cursor-not-allowed';
     }
 
-    const hudCache = { time: '', dist: '', tp: '', status: '' };
+    const hudCache = { time: '', dist: '', tp: '', status: '', mode: '', stage: '', stageAlert: null, pauseVisible: null };
 
     function updateHud() {
       const timeStr = `${game.elapsed.toFixed(1)}s`;
@@ -2716,13 +3522,42 @@
         elHudTpCount.textContent = tpStr;
       }
 
-      let statusStr = '状态：行动中 · 仅可闪现移动';
+      const modeKey = config.mode;
+      if (hudCache.mode !== modeKey && elHudModePill) {
+        hudCache.mode = modeKey;
+        if (config.mode === 'standard') {
+          elHudModePill.textContent = '标准榜';
+          elHudModePill.className = 'hud-stage-pill';
+        } else {
+          elHudModePill.textContent = '沙盒 · 本地';
+          elHudModePill.className = 'hud-stage-pill is-sandbox';
+        }
+      }
+
+      const stageAlert = Boolean(game.lateBellsSpawned);
+      const stageText = stageAlert ? '5 钟已激活 · 触印即败' : '1 钟 · 印记容错 1 次';
+      if ((hudCache.stage !== stageText || hudCache.stageAlert !== stageAlert) && elHudStagePill) {
+        hudCache.stage = stageText;
+        hudCache.stageAlert = stageAlert;
+        elHudStagePill.textContent = stageText;
+        elHudStagePill.className = stageAlert ? 'hud-stage-pill is-alert' : 'hud-stage-pill';
+      }
+
+      const pauseVisible = game.phase === 'playing' && !game.hitFreeze.active;
+      if (hudCache.pauseVisible !== pauseVisible && elBtnPause) {
+        hudCache.pauseVisible = pauseVisible;
+        elBtnPause.classList.toggle('hidden', !pauseVisible);
+      }
+
+      let statusStr = game.paused
+        ? '状态：已暂停（按 Esc / P 继续）'
+        : '状态：行动中 · 仅可闪现移动';
       if (game.phase === 'config') {
         statusStr = '状态：请先完成参数配置';
       } else if (game.phase === 'setup') {
         statusStr = isSetupComplete()
-          ? '状态：布置完成 · 等待点击「开始救援」'
-          : '状态：布置模式 · 拖动平移 / 滚轮缩放 / 点击选位';
+          ? '状态：阵型就绪 · 点击「开始救援」'
+          : '状态：布置模式 · 点击选位或一键布阵';
       } else if (game.phase === 'won') {
         statusStr = '状态：冬冬已安全获救！';
       } else if (game.phase === 'lost') {
@@ -2756,6 +3591,23 @@
       document.getElementById('val-interval').textContent = `${config.interval.toFixed(1)} 秒`;
       document.getElementById('val-wave-speed').textContent = `${config.waveSpeed} 米/秒`;
       document.getElementById('val-tp-dist').textContent = `${config.maxTeleportDist} 米`;
+
+      const mult = computeDifficultyMultiplier(config);
+      if (elCfgDiffBadge) {
+        elCfgDiffBadge.textContent = `预计难度 ×${mult.toFixed(2)}`;
+      }
+      const isStd = config.mode === 'standard';
+      if (elModeCardStandard) elModeCardStandard.classList.toggle('is-active', isStd);
+      if (elModeCardSandbox) elModeCardSandbox.classList.toggle('is-active', !isStd);
+      if (elBtnStdClassic) elBtnStdClassic.classList.toggle('is-active', config.standardLayout === 'classic');
+      if (elBtnStdRandom) elBtnStdRandom.classList.toggle('is-active', config.standardLayout === 'random');
+      if (elBtnPreviewSetup) {
+        elBtnPreviewSetup.classList.toggle('hidden', !isStd);
+      }
+      if (elBtnStartGame) {
+        elBtnStartGame.textContent = isStd ? '立即开始救援' : '进入沙盒布置';
+      }
+      updateHud();
     }
 
     function renderLeaderboardRow(item, rankNum, currentId) {
@@ -2770,7 +3622,8 @@
 
       const elScore = document.createElement('span');
       elScore.className = 'lb-score';
-      elScore.textContent = `${item.score.toLocaleString('zh-CN')} 分${isCurrent ? ' · 本次' : ''}`;
+      const modeTag = item.mode === 'sandbox' ? ' [沙盒]' : '';
+      elScore.textContent = `${item.score.toLocaleString('zh-CN')} 分${modeTag}${isCurrent ? ' · 本次' : ''}`;
 
       const elTag = document.createElement('span');
       elTag.className = `lb-tag ${item.won ? 'win' : 'loss'}`;
@@ -2836,7 +3689,7 @@
         empty.className = 'lb-empty';
         empty.textContent = state.statusText === '等待建表'
           ? '尚未在 Supabase 创建 leaderboard 表，执行建表 SQL 后即可自动上传并实时显示全球前 10 名'
-          : '暂无全球排行记录，完成一局即可上榜！';
+          : '暂无全球排行记录，完成一局标准模式即可上榜！';
         elList.appendChild(empty);
         return;
       }
@@ -2870,12 +3723,12 @@
       const desc = document.getElementById('result-desc');
 
       if (won) {
-        badge.textContent = '救援成功';
+        badge.textContent = config.mode === 'standard' ? '救援成功 · 标准榜' : '救援成功 · 沙盒';
         badge.className = 'inline-flex px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
         title.textContent = '冬冬已成功救出！';
         desc.textContent = `你成功躲开了所有撼地钟检测波，抵达了距冬冬不足 ${config.maxTeleportDist} 米的救援范围内。`;
       } else {
-        badge.textContent = '任务失败';
+        badge.textContent = config.mode === 'standard' ? '任务失败 · 标准榜' : '任务失败 · 沙盒';
         badge.className = 'inline-flex px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40';
         title.textContent = game.hitInfo && game.hitInfo.hitShadow
           ? '留下的印记再次被检测波扫中了'
@@ -2883,7 +3736,11 @@
         const zTxt = game.hitInfo && game.hitInfo.bellZ !== 0
           ? `（高度 ${game.hitInfo.bellZ > 0 ? '+' : ''}${game.hitInfo.bellZ} 米）`
           : '（同平面）';
-        desc.textContent = `命中来源：撼地钟 ${game.hitInfo ? game.hitInfo.bellId : ''}${zTxt}。本次过程表现已折算得分并计入排行榜！`;
+        desc.textContent = `命中来源：撼地钟 ${game.hitInfo ? game.hitInfo.bellId : ''}${zTxt}。可点击右上角「查看现场」自由缩放复盘！`;
+      }
+
+      if (elResultSandboxNote) {
+        elResultSandboxNote.classList.toggle('hidden', config.mode === 'standard');
       }
 
       document.getElementById('result-score').textContent = `${scoreData.totalScore.toLocaleString('zh-CN')} 分`;
@@ -2898,9 +3755,9 @@
         elRank.textContent = lbResult.totalCount > 1 ? '新纪录 · 第 1 名' : '历史第 1 名';
       } else {
         elRank.className = 'rank-pill';
-        elRank.textContent = `本次排名：第 ${lbResult.rank} 名`;
+        elRank.textContent = `本地排名：第 ${lbResult.rank} 名`;
       }
-      document.getElementById('result-best').textContent = `历史最高：${lbResult.bestScore.toLocaleString('zh-CN')} 分`;
+      document.getElementById('result-best').textContent = `本地最高：${lbResult.bestScore.toLocaleString('zh-CN')} 分`;
       document.getElementById('result-lb-count').textContent = `本地保存 · 共 ${lbResult.totalCount} 局`;
 
       const lbContainer = document.getElementById('result-leaderboard');
@@ -2920,6 +3777,34 @@
       }
       refreshGlobalLeaderboardUI(GlobalLeaderboard.getState());
       elModalResult.classList.remove('hidden');
+    }
+
+    // 模式选择卡片与标准阵型切换
+    function selectGameMode(mode) {
+      config.mode = mode === 'sandbox' ? 'sandbox' : 'standard';
+      refreshConfigUI();
+    }
+    if (elModeCardStandard) {
+      elModeCardStandard.addEventListener('click', () => selectGameMode('standard'));
+    }
+    if (elModeCardSandbox) {
+      elModeCardSandbox.addEventListener('click', () => selectGameMode('sandbox'));
+    }
+    if (elBtnStdClassic) {
+      elBtnStdClassic.addEventListener('click', (e) => {
+        e.stopPropagation();
+        config.mode = 'standard';
+        config.standardLayout = 'classic';
+        refreshConfigUI();
+      });
+    }
+    if (elBtnStdRandom) {
+      elBtnStdRandom.addEventListener('click', (e) => {
+        e.stopPropagation();
+        config.mode = 'standard';
+        config.standardLayout = 'random';
+        refreshConfigUI();
+      });
     }
 
     document.getElementById('cfg-interval').addEventListener('input', (e) => {
@@ -2953,8 +3838,9 @@
     document.getElementById('modal-btn-sfx').addEventListener('click', toggleSfx);
     document.getElementById('btn-mute-all').addEventListener('click', toggleMuteAll);
 
-    // 开场动画静音/声音开关（点击开关不触发跳过动画）
+    // 开场动画静音/声音开关（点击/触控开关不触发跳过动画）
     document.getElementById('intro-audio-bar').addEventListener('mousedown', (e) => e.stopPropagation());
+    document.getElementById('intro-audio-bar').addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
     document.getElementById('intro-audio-bar').addEventListener('click', (e) => e.stopPropagation());
     document.getElementById('intro-btn-bgm').addEventListener('click', () => {
       SoundEngine.ensureCtx();
@@ -2969,20 +3855,97 @@
       toggleMuteAll();
     });
 
-    document.getElementById('btn-start-game').addEventListener('click', () => {
+    function startFromConfigModal(previewOnly) {
       if (intro.active) finishIntro();
       SoundEngine.ensureCtx();
       elModalConfig.classList.add('hidden');
       elModalResult.classList.add('hidden');
-      enterSetupMode();
-    });
+      if (config.mode === 'standard') {
+        const layout = config.standardLayout === 'random' ? generateRandomLayout() : generateClassicLayout();
+        if (previewOnly) {
+          enterSetupMode(true);
+          applyLayoutToSetup(layout, false);
+          updateSetupUI();
+          updateHud();
+          renderScene();
+        } else {
+          applyLayoutToSetup(layout, false);
+          startRescueFromSetup();
+        }
+      } else {
+        enterSetupMode(false);
+      }
+    }
+
+    elBtnStartGame.addEventListener('click', () => startFromConfigModal(false));
+    if (elBtnPreviewSetup) {
+      elBtnPreviewSetup.addEventListener('click', () => startFromConfigModal(true));
+    }
+
     elSetupBar.addEventListener('mousedown', (e) => e.stopPropagation());
+    elSetupBar.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    if (elInspectBanner) {
+      elInspectBanner.addEventListener('mousedown', (e) => e.stopPropagation());
+      elInspectBanner.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    }
     elBtnStartRescue.addEventListener('mousedown', (e) => e.preventDefault());
     elBtnStartRescue.addEventListener('click', () => {
       if (!isSetupComplete()) return;
       SoundEngine.ensureCtx();
       startRescueFromSetup();
     });
+
+    // 一键套用动漫经典阵型 / 随机布阵
+    if (elBtnPresetClassic) {
+      elBtnPresetClassic.addEventListener('mousedown', (e) => e.preventDefault());
+      elBtnPresetClassic.addEventListener('click', () => {
+        if (config.mode === 'standard') config.standardLayout = 'classic';
+        applyLayoutToSetup(generateClassicLayout(), true);
+        updateSetupUI();
+        updateHud();
+        updateCanvasCursor();
+        renderScene();
+      });
+    }
+    if (elBtnPresetRandom) {
+      elBtnPresetRandom.addEventListener('mousedown', (e) => e.preventDefault());
+      elBtnPresetRandom.addEventListener('click', () => {
+        if (config.mode === 'standard') config.standardLayout = 'random';
+        applyLayoutToSetup(generateRandomLayout(), true);
+        updateSetupUI();
+        updateHud();
+        updateCanvasCursor();
+        renderScene();
+      });
+    }
+
+    // 暂停与恢复按钮
+    if (elBtnPause) {
+      elBtnPause.addEventListener('mousedown', (e) => e.preventDefault());
+      elBtnPause.addEventListener('click', () => setPaused(!game.paused));
+    }
+    document.getElementById('btn-resume-game').addEventListener('click', () => setPaused(false));
+    document.getElementById('btn-pause-restart').addEventListener('click', () => {
+      setPaused(false);
+      startRescueFromSetup();
+    });
+    document.getElementById('btn-pause-config').addEventListener('click', () => {
+      setPaused(false);
+      elModalResult.classList.add('hidden');
+      elModalConfig.classList.remove('hidden');
+      resetMatch(false);
+    });
+
+    // 查看现场 / 返回结算
+    document.getElementById('btn-inspect-scene').addEventListener('click', openInspectMode);
+    document.getElementById('btn-inspect-top').addEventListener('click', openInspectMode);
+    document.getElementById('btn-back-to-result').addEventListener('click', closeInspectMode);
+    document.getElementById('btn-inspect-retry').addEventListener('click', () => {
+      closeInspectMode();
+      elModalResult.classList.add('hidden');
+      startRescueFromSetup();
+    });
+
     document.getElementById('btn-open-config').addEventListener('click', () => {
       elModalResult.classList.add('hidden');
       elModalConfig.classList.remove('hidden');
@@ -3011,8 +3974,21 @@
       resetMatch(false);
     });
 
+    // 切出浏览器标签页时自动暂停，防止切窗口期间被波扫死
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && game.phase === 'playing' && !game.paused && !game.hitFreeze.active) {
+        setPaused(true);
+      }
+    });
+
     function handleSetupClick(sx, sy) {
       if (game.phase !== 'setup') return;
+      // 标准模式禁止手动拖动/修改官方阵型，确保全球排行榜公平
+      if (config.mode === 'standard') {
+        game.setup.warnMsg = '标准模式使用官方阵型不可手改，可点右上「动漫经典阵型 / 随机布阵」切换，或切至沙盒自由摆钟';
+        updateSetupUI();
+        return;
+      }
       // 点击已放置的出生点或 2~5 号钟时，清除该点并重新选择它
       const hitSlot = findPlacedSlotAtScreen(sx, sy);
       if (hitSlot !== null) {
@@ -3054,6 +4030,9 @@
       }
 
       game.setup.selectedSlot = getNextEmptySlot();
+      if (isSetupComplete()) {
+        saveLastSandboxSetup();
+      }
       updateSetupUI();
       updateHud();
       updateCanvasCursor();
@@ -3066,6 +4045,10 @@
         return;
       }
       if (game.phase === 'setup') {
+        if (config.mode === 'standard') {
+          canvas.style.cursor = 'grab';
+          return;
+        }
         if (game.mouseWorld.inside && findPlacedSlotAtScreen(view.mouseSX, view.mouseSY) !== null) {
           canvas.style.cursor = 'pointer';
           return;
@@ -3075,29 +4058,41 @@
           return;
         }
       }
+      if (game.inspectingResult) {
+        canvas.style.cursor = 'grab';
+        return;
+      }
       canvas.style.cursor = 'crosshair';
     }
 
-    // 鼠标世界坐标按屏幕位置实时换算（镜头移动/缩放后依然对准，零临时对象分配）
+    // 鼠标/触点世界坐标按屏幕位置实时换算（镜头移动/缩放后依然对准，零临时对象分配）
     function refreshMouseWorld() {
       game.mouseWorld.x = (view.mouseSX - viewMetrics.offsetX) / viewMetrics.scale + view.camX;
       game.mouseWorld.y = (view.mouseSY - viewMetrics.offsetY) / viewMetrics.scale + view.camY;
     }
 
-    function updateMouseWorld(evt) {
+    function syncCanvasRect() {
+      const r = canvas.getBoundingClientRect();
+      canvasRect.left = r.left;
+      canvasRect.top = r.top;
+      canvasRect.width = r.width;
+      canvasRect.height = r.height;
+    }
+
+    function updatePointerScreen(clientX, clientY) {
       if (canvasRect.width <= 0) {
-        const r = canvas.getBoundingClientRect();
-        canvasRect.left = r.left;
-        canvasRect.top = r.top;
-        canvasRect.width = r.width;
-        canvasRect.height = r.height;
+        syncCanvasRect();
       }
-      const sx = evt.clientX - canvasRect.left;
-      const sy = evt.clientY - canvasRect.top;
+      const sx = clientX - canvasRect.left;
+      const sy = clientY - canvasRect.top;
       view.mouseSX = sx;
       view.mouseSY = sy;
       game.mouseWorld.inside = sx >= 0 && sx <= canvasRect.width && sy >= 0 && sy <= canvasRect.height;
       refreshMouseWorld();
+    }
+
+    function updateMouseWorld(evt) {
+      updatePointerScreen(evt.clientX, evt.clientY);
     }
 
     window.addEventListener('mousemove', (e) => {
@@ -3131,10 +4126,17 @@
 
     canvas.addEventListener('mousedown', (e) => {
       SoundEngine.ensureCtx();
+      syncCanvasRect();
       updateMouseWorld(e);
-      if (game.phase === 'config') return;
+      if (game.phase === 'config' || game.paused) return;
 
-      // 正式行动中右键立即闪现；左键/中键（及布置模式任意键）支持按住拖动平移画布
+      // 定格期间点击可直接进入结算
+      if (game.hitFreeze.active) {
+        flushHitFreezeToModal();
+        return;
+      }
+
+      // 正式行动中右键立即闪现；左键/中键（及布置模式/查看现场任意键）支持按住拖动平移画布
       if (game.phase === 'playing' && e.button === 2) {
         executeTeleport(true);
         return;
@@ -3164,17 +4166,210 @@
       if (!wasDragging) {
         if (game.phase === 'setup' && btn === 0) {
           handleSetupClick(view.mouseSX, view.mouseSY);
-        } else if (game.phase === 'playing' && btn === 0) {
+        } else if (game.phase === 'playing' && !game.paused && btn === 0) {
           executeTeleport(true);
         }
       }
     });
 
+    // =========================================================================
+    // 移动端 / 触屏交互：单指轻点闪现或布阵 · 单指拖动平移 · 双指捏合缩放
+    // =========================================================================
+    canvas.addEventListener('touchstart', (e) => {
+      if (game.phase === 'config' || game.paused) return;
+      e.preventDefault();
+      SoundEngine.ensureCtx();
+      syncCanvasRect();
+
+      if (game.hitFreeze.active) {
+        flushHitFreezeToModal();
+        return;
+      }
+
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        const sx = t.clientX - canvasRect.left;
+        const sy = t.clientY - canvasRect.top;
+        touchState.mode = 'single';
+        touchState.hadPinch = false;
+        touchState.dragging = false;
+        touchState.startSX = sx;
+        touchState.startSY = sy;
+        touchState.lastSX = sx;
+        touchState.lastSY = sy;
+        updatePointerScreen(t.clientX, t.clientY);
+      } else if (e.touches.length >= 2) {
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const sx0 = t0.clientX - canvasRect.left;
+        const sy0 = t0.clientY - canvasRect.top;
+        const sx1 = t1.clientX - canvasRect.left;
+        const sy1 = t1.clientY - canvasRect.top;
+        touchState.mode = 'pinch';
+        touchState.hadPinch = true;
+        touchState.dragging = true;
+        touchState.pinchDist = Math.max(10, Math.hypot(sx1 - sx0, sy1 - sy0));
+        touchState.pinchMidSX = (sx0 + sx1) * 0.5;
+        touchState.pinchMidSY = (sy0 + sy1) * 0.5;
+        view.manualPan = true;
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (game.phase === 'config' || game.paused) return;
+      e.preventDefault();
+
+      if (e.touches.length >= 2) {
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const sx0 = t0.clientX - canvasRect.left;
+        const sy0 = t0.clientY - canvasRect.top;
+        const sx1 = t1.clientX - canvasRect.left;
+        const sy1 = t1.clientY - canvasRect.top;
+        const newDist = Math.max(10, Math.hypot(sx1 - sx0, sy1 - sy0));
+        const midSX = (sx0 + sx1) * 0.5;
+        const midSY = (sy0 + sy1) * 0.5;
+
+        if (touchState.mode !== 'pinch') {
+          touchState.mode = 'pinch';
+          touchState.hadPinch = true;
+          touchState.pinchDist = newDist;
+          touchState.pinchMidSX = midSX;
+          touchState.pinchMidSY = midSY;
+          view.manualPan = true;
+          return;
+        }
+
+        // 先按双指中点位移平移，再围绕当前中点按间距比平滑缩放
+        const panDx = midSX - touchState.pinchMidSX;
+        const panDy = midSY - touchState.pinchMidSY;
+        view.camX -= panDx / viewMetrics.scale;
+        view.camY -= panDy / viewMetrics.scale;
+
+        const ratio = newDist / Math.max(10, touchState.pinchDist);
+        if (Math.abs(ratio - 1) > 0.005) {
+          setZoom(view.zoom * ratio, midSX, midSY);
+        }
+
+        touchState.pinchDist = newDist;
+        touchState.pinchMidSX = midSX;
+        touchState.pinchMidSY = midSY;
+        refreshMouseWorld();
+        return;
+      }
+
+      if (e.touches.length === 1 && touchState.mode === 'single' && !touchState.hadPinch) {
+        const t = e.touches[0];
+        const sx = t.clientX - canvasRect.left;
+        const sy = t.clientY - canvasRect.top;
+        const moved = Math.hypot(sx - touchState.startSX, sy - touchState.startSY);
+        if (!touchState.dragging && moved > 12) {
+          touchState.dragging = true;
+          view.manualPan = true;
+        }
+        if (touchState.dragging) {
+          view.camX -= (sx - touchState.lastSX) / viewMetrics.scale;
+          view.camY -= (sy - touchState.lastSY) / viewMetrics.scale;
+        }
+        touchState.lastSX = sx;
+        touchState.lastSY = sy;
+        updatePointerScreen(t.clientX, t.clientY);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+      if (e.touches.length === 0) {
+        if (touchState.mode === 'single' && !touchState.dragging && !touchState.hadPinch) {
+          const sx = touchState.lastSX;
+          const sy = touchState.lastSY;
+          view.mouseSX = sx;
+          view.mouseSY = sy;
+          game.mouseWorld.inside = true;
+          refreshMouseWorld();
+          if (game.phase === 'setup') {
+            handleSetupClick(sx, sy);
+          } else if (game.phase === 'playing' && !game.paused) {
+            executeTeleport(true);
+          }
+          // 触屏单次闪现后清除悬停预览线，避免残留假光标线
+          game.mouseWorld.inside = false;
+        }
+        touchState.mode = 'none';
+        touchState.hadPinch = false;
+        touchState.dragging = false;
+      } else if (e.touches.length === 1 && touchState.mode === 'pinch') {
+        // 双指抬起一指时不误触发点击，保持 hadPinch = true 直到全松开
+        const t = e.touches[0];
+        touchState.lastSX = t.clientX - canvasRect.left;
+        touchState.lastSY = t.clientY - canvasRect.top;
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchcancel', () => {
+      touchState.mode = 'none';
+      touchState.hadPinch = false;
+      touchState.dragging = false;
+      game.mouseWorld.inside = false;
+    });
+
     window.addEventListener('keydown', (e) => {
-      if (intro.active && (e.code === 'Space' || e.code === 'Escape')) {
+      // 在输入框中打字时不触发任何游戏快捷键
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') {
+        return;
+      }
+
+      if (intro.active && (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter')) {
         e.preventDefault();
         SoundEngine.ensureCtx();
         finishIntro();
+        return;
+      }
+
+      // 定格期间按空格/回车立即切到结算弹窗
+      if (game.hitFreeze.active && (e.code === 'Space' || e.code === 'Enter')) {
+        e.preventDefault();
+        flushHitFreezeToModal();
+        return;
+      }
+
+      // 开局参数弹窗按 Enter 直接开始
+      if (!elModalConfig.classList.contains('hidden') && e.code === 'Enter') {
+        e.preventDefault();
+        startFromConfigModal(false);
+        return;
+      }
+
+      // 结算弹窗按 Space / Enter 快速再玩一次（查看现场时按 Esc 返回结算）
+      if (!elModalResult.classList.contains('hidden')) {
+        if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          elModalResult.classList.add('hidden');
+          if (isSetupComplete()) {
+            startRescueFromSetup();
+          } else {
+            enterSetupMode();
+          }
+          return;
+        }
+      } else if (game.inspectingResult && e.code === 'Escape') {
+        e.preventDefault();
+        closeInspectMode();
+        return;
+      }
+
+      // 布置/预览模式按 Enter 开始救援
+      if (game.phase === 'setup' && e.code === 'Enter' && isSetupComplete()) {
+        e.preventDefault();
+        SoundEngine.ensureCtx();
+        startRescueFromSetup();
+        return;
+      }
+
+      // Esc 或 P 切换暂停/继续
+      if ((e.code === 'Escape' || e.code === 'KeyP') && game.phase === 'playing' && !game.hitFreeze.active) {
+        e.preventDefault();
+        setPaused(!game.paused);
         return;
       }
 
@@ -3183,7 +4378,7 @@
       }
       game.keys.add(e.code);
 
-      if (e.code === 'Space' && game.phase === 'playing') {
+      if (e.code === 'Space' && game.phase === 'playing' && !game.paused) {
         SoundEngine.ensureCtx();
         executeTeleport();
       } else if (e.code === 'KeyR' && game.phase !== 'config' && game.phase !== 'intro') {
