@@ -546,7 +546,7 @@
         </div>
         <div>
           <h1 class="text-sm sm:text-base font-bold leading-tight">冬冬拯救行动方案五：躲避撼地钟</h1>
-          <p class="header-subtitle text-xs text-[var(--muted-foreground)]">俯视平面 z = 0 · 闯入 90m 警戒圈触发 4 钟 · 靠近冬冬至 1 次传送距离内获救</p>
+          <p class="header-subtitle text-xs text-[var(--muted-foreground)]">俯视平面 z = 0 · 闯入 150m 警戒圈触发 4 钟 · 冲入冬冬救援圈（默认 15m）获救</p>
         </div>
       </div>
 
@@ -674,7 +674,7 @@
             <div>
               <h2 class="text-lg sm:text-xl font-bold">开局参数设置</h2>
               <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
-                5 口钟共用同一套波参数；闯入冬冬 90m 警戒圈或印记首次被扫时，其余 4 口钟同时现身
+                5 口钟共用同一套波参数；闯入冬冬 150m 警戒圈或印记首次被扫时，其余 4 口钟同时现身并快速抵面
               </p>
             </div>
             <span id="cfg-diff-badge" class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-teal-500/15 text-teal-300 border border-teal-500/40 shrink-0">
@@ -745,8 +745,8 @@
                 <span id="val-tp-dist" class="font-mono font-bold text-sm">30 米</span>
               </div>
               <input id="cfg-tp-dist" type="range" min="10" max="80" step="5" value="30" class="w-full accent-[var(--primary)]" />
-              <div class="text-[var(--muted-foreground)]">
-                局内可自由闪现 ≤ 此距离的任意位置；闯入冬冬 90 米警戒圈触发后 4 钟，进入距冬冬小于此值的救援圈即获胜。
+              <div id="val-tp-hint" class="text-[var(--muted-foreground)]">
+                局内可自由闪现 ≤ 此距离的任意位置；闯入冬冬 150 米警戒圈触发后 4 钟，进入救援圈（当前 15 米，封顶 20 米）即获胜。
               </div>
             </div>
           </div>
@@ -879,7 +879,9 @@
     const REF_VIEW_W = 340;
     const REF_VIEW_H = 200;
     const MIN_SPAWN_DIST = 200; // 出生点距冬冬至少 200 米
-    const LATE_BELL_TRIGGER_DIST = 90; // 进入冬冬周围 90 米警戒圈时触发后 4 口钟出现
+    const LATE_BELL_TRIGGER_DIST = 150; // 进入冬冬周围 150 米警戒圈时触发后 4 口钟出现
+    const RESCUE_RADIUS_MIN = 10; // 救援圈最小半径（米）
+    const RESCUE_RADIUS_MAX = 20; // 救援圈最大封顶半径（米），避免传送距离调大时吞掉突围纵深
     const ZOOM_MIN = 0.12;
     const ZOOM_MAX = 8;
     const ZOOM_STEP = 1.25;
@@ -960,11 +962,31 @@
       initialSpawnDist: MIN_SPAWN_DIST,
       stats: {
         safeTpCount: 0,
+        nearMissCount: 0,
+        extremeNearMissCount: 0,
         minDistToDongdong: MIN_SPAWN_DIST,
         dodgedWaveIds: new Set()
       },
       bells: [],
       lateBellsSpawned: false,
+      lateBellFx: {
+        flashLife: 0,
+        flashMax: 1.15,
+        shakeLife: 0,
+        shakeMax: 0.28,
+        bannerLife: 0,
+        bannerMax: 2.3,
+        bannerText: ''
+      },
+      winAnim: {
+        active: false,
+        completed: false,
+        elapsed: 0,
+        duration: 1.35,
+        startX: 0,
+        startY: 0,
+        escapeSoundPlayed: false
+      },
       waves: [],
       effects: [], // 原地残影、消散环、落点涟漪、庆祝粒子等
       hitInfo: null,
@@ -983,13 +1005,30 @@
     };
 
     // =========================================================================
-    // 纯 Web Audio 程序合成音效与轻柔背景音乐
+    // 纯 Web Audio 程序合成：双阶段动态配乐与细节音效
     // =========================================================================
     const SoundEngine = (() => {
       let ctx = null;
+      let noiseBuffer = null;
       let bgmTimer = null;
+      let bgmMode = null; // 'calm' | 'intense'
       let noteIdx = 0;
-      const melody = [261.63, 293.66, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66];
+
+      // 一阶段潜行（轻柔五声音阶 + 低音托底）
+      const calmMelody = [261.63, 293.66, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66];
+      const calmBass = [130.81, 146.83, 164.81, 146.83];
+
+      // 二阶段五钟齐鸣（紧凑八分音符节奏 + 急促低音脉冲 + 紧张旋律层）
+      const intenseMelody = [
+        329.63, 0, 392.00, 440.00,
+        523.25, 440.00, 392.00, 0,
+        329.63, 392.00, 493.88, 440.00,
+        392.00, 329.63, 293.66, 329.63
+      ];
+      const intenseBass = [
+        110.00, 110.00, 130.81, 110.00,
+        146.83, 146.83, 130.81, 98.00
+      ];
 
       function ensureCtx() {
         if (!ctx) {
@@ -998,6 +1037,16 @@
         }
         if (ctx && ctx.state === 'suspended') {
           ctx.resume().catch(() => {});
+        }
+        if (ctx && !noiseBuffer) {
+          try {
+            const len = Math.floor(ctx.sampleRate * 0.25);
+            noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+              data[i] = Math.random() * 2 - 1;
+            }
+          } catch (_e) {}
         }
         return ctx;
       }
@@ -1010,11 +1059,12 @@
         return !audioConfig.mutedAll && audioConfig.bgmEnabled;
       }
 
-      function playTone(freq, duration, type, volume, endFreq) {
+      function playTone(freq, duration, type, volume, endFreq, attackSec) {
         try {
           const ac = ensureCtx();
           if (!ac) return;
           const now = ac.currentTime;
+          const atk = typeof attackSec === 'number' ? attackSec : 0.015;
           const osc = ac.createOscillator();
           const gain = ac.createGain();
           osc.type = type || 'sine';
@@ -1023,19 +1073,83 @@
             osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
           }
           gain.gain.setValueAtTime(0.0001, now);
-          gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+          gain.gain.linearRampToValueAtTime(volume, now + Math.min(atk, duration * 0.45));
           gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
           osc.connect(gain);
           gain.connect(ac.destination);
           osc.start(now);
-          osc.stop(now + duration + 0.02);
+          osc.stop(now + duration + 0.025);
+        } catch (_e) {}
+      }
+
+      function playFilteredTone(freq, duration, type, volume, filterFreq, endFreq) {
+        try {
+          const ac = ensureCtx();
+          if (!ac) return;
+          const now = ac.currentTime;
+          const osc = ac.createOscillator();
+          const filter = ac.createBiquadFilter();
+          const gain = ac.createGain();
+          osc.type = type || 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+          }
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(filterFreq || 680, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.025);
+        } catch (_e) {}
+      }
+
+      function playFilteredNoise(duration, centerFreq, q, volume) {
+        try {
+          const ac = ensureCtx();
+          if (!ac || !noiseBuffer) return;
+          const now = ac.currentTime;
+          const src = ac.createBufferSource();
+          src.buffer = noiseBuffer;
+          const filter = ac.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(centerFreq, now);
+          filter.Q.setValueAtTime(q || 2.5, now);
+          const gain = ac.createGain();
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(volume, now + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ac.destination);
+          src.start(now);
+          src.stop(now + duration + 0.02);
         } catch (_e) {}
       }
 
       function playBell() {
         if (!canSfx()) return;
-        playTone(130, 0.45, 'triangle', 0.06, 95);
-        playTone(260, 0.35, 'sine', 0.03, 220);
+        playTone(130, 0.45, 'triangle', 0.055, 95);
+        playTone(260, 0.35, 'sine', 0.028, 220);
+      }
+
+      function playLateBellsAlarm() {
+        if (!canSfx()) return;
+        // 其余 4 口撼地钟齐鸣：低沉铜钟共鸣 + 金属泛音 + 警示微扫
+        playTone(92, 0.85, 'triangle', 0.11, 64, 0.01);
+        playTone(138.59, 0.72, 'sine', 0.065, 118, 0.012);
+        playTone(220, 0.62, 'triangle', 0.045, 196, 0.01);
+        playTone(329.63, 0.48, 'sine', 0.032, 311.13, 0.02);
+        playFilteredNoise(0.22, 1800, 1.8, 0.038);
+        setTimeout(() => {
+          if (canSfx()) {
+            playTone(440, 0.24, 'sine', 0.04, 392);
+          }
+        }, 120);
       }
 
       function playIntroBellSlam() {
@@ -1055,8 +1169,27 @@
 
       function playTeleport() {
         if (!canSfx()) return;
-        playTone(540, 0.16, 'sine', 0.08, 1080);
-        playTone(320, 0.14, 'triangle', 0.05, 640);
+        playTone(540, 0.15, 'sine', 0.075, 1080, 0.008);
+        playTone(320, 0.13, 'triangle', 0.045, 640, 0.008);
+        playFilteredNoise(0.08, 2600, 1.6, 0.022);
+      }
+
+      function playNearMiss(isExtreme) {
+        if (!canSfx()) return;
+        if (isExtreme) {
+          // 极限擦波：清脆双响水晶泛音
+          playTone(1046.5, 0.17, 'sine', 0.075, 1567.98, 0.006);
+          playTone(783.99, 0.14, 'triangle', 0.035, 1174.66, 0.006);
+          setTimeout(() => {
+            if (canSfx()) {
+              playTone(1318.51, 0.20, 'sine', 0.065, 1760.0, 0.006);
+            }
+          }, 55);
+        } else {
+          // 普通擦波：清亮轻快提示音
+          playTone(880, 0.16, 'sine', 0.06, 1174.66, 0.008);
+          playTone(587.33, 0.12, 'triangle', 0.026, 783.99, 0.008);
+        }
       }
 
       function playRecovered() {
@@ -1074,23 +1207,86 @@
         if (!canSfx()) return;
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((n, idx) => {
-          setTimeout(() => playTone(n, 0.35, 'sine', 0.08, n), idx * 90);
+          setTimeout(() => {
+            if (canSfx()) playTone(n, 0.34, 'sine', 0.078, n * 1.005);
+          }, idx * 85);
         });
       }
 
-      function tickBgmNote() {
-        if (!canBgm() || game.paused || (game.phase !== 'playing' && game.phase !== 'intro')) return;
-        const freq = melody[noteIdx % melody.length];
-        noteIdx += 1;
-        playTone(freq, 0.65, 'sine', 0.024, freq * 0.995);
+      function playWinEscape() {
+        if (!canSfx()) return;
+        // 携带冬冬瞬间闪走：上扬空间闪现 + 明亮星尘和弦
+        playTone(587.33, 0.26, 'sine', 0.08, 1318.51, 0.008);
+        playTone(880.00, 0.28, 'triangle', 0.045, 1760.00, 0.01);
+        playFilteredNoise(0.16, 3200, 1.4, 0.032);
+        setTimeout(() => {
+          if (canSfx()) {
+            playTone(1567.98, 0.30, 'sine', 0.05, 1567.98, 0.01);
+          }
+        }, 70);
       }
 
-      function startBgm() {
+      function getTargetBgmMode() {
+        if (!canBgm() || game.paused) return null;
+        if (game.phase === 'intro') return 'calm';
+        if (game.phase === 'playing') {
+          return game.lateBellsSpawned ? 'intense' : 'calm';
+        }
+        return null;
+      }
+
+      function tickCalmNote() {
+        if (getTargetBgmMode() !== 'calm') {
+          syncBgm();
+          return;
+        }
+        const step = noteIdx++;
+        const freq = calmMelody[step % calmMelody.length];
+        playTone(freq, 0.62, 'sine', 0.023, freq * 0.995, 0.025);
+        // 每两拍补一个柔和低音托底，营造潜行氛围
+        if (step % 2 === 0) {
+          const bass = calmBass[Math.floor(step / 2) % calmBass.length];
+          playFilteredTone(bass, 1.15, 'triangle', 0.018, 360, bass * 0.996);
+        }
+      }
+
+      function tickIntenseNote() {
+        if (getTargetBgmMode() !== 'intense') {
+          syncBgm();
+          return;
+        }
+        const step = noteIdx++;
+        // 紧迫低音脉冲（每两步一次，制造压迫心跳感）
+        if (step % 2 === 0) {
+          const bass = intenseBass[Math.floor(step / 2) % intenseBass.length];
+          playFilteredTone(bass, 0.28, 'triangle', 0.036, 440, bass * 0.94);
+        }
+        // 轻促高频节拍点
+        if (step % 2 === 1) {
+          playFilteredNoise(0.045, 3600, 3.2, 0.014);
+        } else if (step % 4 === 0) {
+          playTone(72, 0.09, 'sine', 0.04, 42, 0.004);
+        }
+        // 上层急促五声琶音
+        const mel = intenseMelody[step % intenseMelody.length];
+        if (mel > 0) {
+          playFilteredTone(mel, 0.26, 'triangle', 0.022, 1600, mel * 0.992);
+        }
+      }
+
+      function startBgm(mode) {
         stopBgm();
-        if (!canBgm()) return;
+        if (!canBgm() || !mode) return;
         ensureCtx();
-        tickBgmNote();
-        bgmTimer = setInterval(tickBgmNote, 680);
+        bgmMode = mode;
+        noteIdx = 0;
+        if (mode === 'intense') {
+          tickIntenseNote();
+          bgmTimer = setInterval(tickIntenseNote, 260);
+        } else {
+          tickCalmNote();
+          bgmTimer = setInterval(tickCalmNote, 640);
+        }
       }
 
       function stopBgm() {
@@ -1098,25 +1294,32 @@
           clearInterval(bgmTimer);
           bgmTimer = null;
         }
+        bgmMode = null;
       }
 
       function syncBgm() {
-        if (canBgm() && !game.paused && (game.phase === 'playing' || game.phase === 'intro')) {
-          if (!bgmTimer) startBgm();
-        } else {
+        const targetMode = getTargetBgmMode();
+        if (!targetMode) {
           stopBgm();
+          return;
+        }
+        if (!bgmTimer || bgmMode !== targetMode) {
+          startBgm(targetMode);
         }
       }
 
       return {
         ensureCtx,
         playBell,
+        playLateBellsAlarm,
         playIntroBellSlam,
         playIntroComms,
         playTeleport,
+        playNearMiss,
         playRecovered,
         playHit,
         playWin,
+        playWinEscape,
         startBgm,
         stopBgm,
         syncBgm
@@ -1254,32 +1457,58 @@
       }
     }
 
-    function triggerLateBells() {
+    // 救援胜利圈半径：默认 30m 传送对应 15m，最小 10m、最高封顶 20m，确保与 150m 警戒圈拉开足够突围纵深
+    function getRescueRadius(cfg) {
+      const c = cfg || config;
+      return Math.min(RESCUE_RADIUS_MAX, Math.max(RESCUE_RADIUS_MIN, Math.round(c.maxTeleportDist * 0.5)));
+    }
+
+    function triggerLateBells(reason) {
       if (game.lateBellsSpawned) return;
       game.lateBellsSpawned = true;
       const added = spawnLateBells();
       game.bells.push(...added);
+      // 预热首波：4 口钟现身时第一道波已逼近地面，错峰约 0.8s ~ 1.8s 内陆续抵面，让 5 钟阶段立刻具备压迫感
+      const firstWaveLeadSec = { E: 0.8, C: 1.1, D: 1.45, B: 1.8 };
       for (const b of added) {
-        // 后面 4 口钟出现时，波从各自钟的位置从 0 开始逐圈向外扩散，不直接铺满屏幕
+        const leadSec = firstWaveLeadSec[b.id] !== undefined ? firstWaveLeadSec[b.id] : 1.2;
+        const initialR3d = Math.max(0, Math.abs(b.z) - leadSec * config.waveSpeed);
         game.waves.push({
           uid: ++nextWaveUid,
           bellId: b.id,
           x: b.x,
           y: b.y,
           z: b.z,
-          R3d: 0,
+          R3d: initialR3d,
           prevR2d: null,
-          currR2d: calcWavePlaneRadius(0, b.z)
+          currR2d: calcWavePlaneRadius(initialR3d, b.z)
         });
         game.effects.push({
           type: 'ripple',
           x: b.x,
           y: b.y,
-          life: 0.45,
-          maxLife: 0.45
+          life: 0.55,
+          maxLife: 0.55
+        });
+        game.effects.push({
+          type: 'bellSpawnShock',
+          x: b.x,
+          y: b.y,
+          z: b.z,
+          life: 0.8,
+          maxLife: 0.8
         });
       }
-      SoundEngine.playBell();
+      // 触发 5 钟压迫感视觉：边缘红闪、轻微震屏与顶部警示提示
+      game.lateBellFx.flashLife = game.lateBellFx.flashMax;
+      game.lateBellFx.shakeLife = game.lateBellFx.shakeMax;
+      game.lateBellFx.bannerLife = game.lateBellFx.bannerMax;
+      game.lateBellFx.bannerText = reason === 'shadow'
+        ? '印记被扫 · 其余 4 口撼地钟齐鸣（印记容错已耗尽）'
+        : `闯入 ${LATE_BELL_TRIGGER_DIST}m 警戒圈 · 5 口撼地钟全数激活！`;
+
+      SoundEngine.playLateBellsAlarm();
+      SoundEngine.syncBgm();
     }
 
     // 动漫经典阵型（官方标准阵型之一）：210m 起跳，4 口钟立体包围在冬冬与突进路径四周
@@ -1420,6 +1649,27 @@
       return null;
     }
 
+    const NEAR_MISS_MARGIN = 4.6;
+    const EXTREME_NEAR_MISS_MARGIN = 2.0;
+
+    function findNearestWaveClearance(px, py, waves, hitPad) {
+      let best = null;
+      for (let i = 0; i < waves.length; i++) {
+        const wave = waves[i];
+        if (wave.currR2d === null) continue;
+        const dist = Math.hypot(px - wave.x, py - wave.y);
+        const clearance = Math.abs(dist - wave.currR2d) - hitPad;
+        if (clearance > 0 && (!best || clearance < best.clearance)) {
+          best = {
+            wave,
+            clearance,
+            angle: Math.atan2(py - wave.y, px - wave.x)
+          };
+        }
+      }
+      return best;
+    }
+
     // =========================================================================
     // 难度系数、胜负计分与本地历史排行榜存储
     // =========================================================================
@@ -1451,19 +1701,21 @@
     function computeFinalScore(won, elapsedSec, cfg) {
       const difficultyMult = computeDifficultyMultiplier(cfg);
       const safeTpCount = game.stats ? game.stats.safeTpCount : 0;
+      const nearMissCount = game.stats ? (game.stats.nearMissCount || 0) : 0;
       const dodgedWaves = game.stats && game.stats.dodgedWaveIds ? game.stats.dodgedWaveIds.size : 0;
       const minDist = game.stats ? game.stats.minDistToDongdong : Math.hypot(game.player.x - DONGDONG_POS.x, game.player.y - DONGDONG_POS.y);
-      const spawnDist = Math.max(cfg.maxTeleportDist + 1, game.initialSpawnDist || MIN_SPAWN_DIST);
+      const rescueRadius = getRescueRadius(cfg);
+      const spawnDist = Math.max(rescueRadius + 1, game.initialSpawnDist || MIN_SPAWN_DIST);
       const closerDist = won
-        ? Math.max(0, spawnDist - Math.min(minDist, cfg.maxTeleportDist))
+        ? Math.max(0, spawnDist - Math.min(minDist, rescueRadius))
         : Math.max(0, spawnDist - minDist);
-      const needDist = Math.max(1, spawnDist - cfg.maxTeleportDist);
+      const needDist = Math.max(1, spawnDist - rescueRadius);
       const progressRatio = won ? 1 : Math.min(0.98, Math.max(0, closerDist / needDist));
 
       if (won) {
         const clearBase = 5000;
         const speedBonus = Math.round(4000 / (1 + elapsedSec * 0.05));
-        const actionBonus = Math.min(1200, dodgedWaves * 80 + safeTpCount * 35);
+        const actionBonus = Math.min(1200, dodgedWaves * 80 + safeTpCount * 35 + nearMissCount * 45);
         const rawScore = clearBase + speedBonus + actionBonus;
         const totalScore = Math.max(1, Math.round(rawScore * difficultyMult));
         return {
@@ -1472,18 +1724,20 @@
           rawScore,
           difficultyMult,
           safeTpCount,
+          nearMissCount,
           dodgedWaves,
           closerDist,
           breakdownText: `(通关${clearBase}+速度${speedBonus}+操作${actionBonus})×${difficultyMult.toFixed(2)}`
         };
       }
 
-      // 失败过程得分：按向冬冬靠近距离、躲过波数、成功传送次数、存活时间综合计算，再乘难度系数
+      // 失败过程得分：按向冬冬靠近距离、躲过波数、成功传送次数、擦波闪避、存活时间综合计算，再乘难度系数
       const distPoints = Math.round(1800 * progressRatio) + Math.min(300, Math.round(closerDist * 1.2));
       const wavePoints = Math.round(1200 * (1 - Math.exp(-dodgedWaves / 8)));
       const tpPoints = Math.round(700 * (1 - Math.exp(-safeTpCount / 9)));
+      const nearMissPoints = Math.min(260, nearMissCount * 45);
       const survivePoints = Math.max(15, Math.round(500 * (1 - Math.exp(-elapsedSec / 16))));
-      const rawScore = Math.min(4200, distPoints + wavePoints + tpPoints + survivePoints);
+      const rawScore = Math.min(4200, distPoints + wavePoints + tpPoints + nearMissPoints + survivePoints);
       const totalScore = Math.max(1, Math.round(rawScore * difficultyMult));
 
       return {
@@ -1492,13 +1746,17 @@
         rawScore,
         difficultyMult,
         safeTpCount,
+        nearMissCount,
         dodgedWaves,
         closerDist,
         distPoints,
         wavePoints,
         tpPoints,
+        nearMissPoints,
         survivePoints,
-        breakdownText: `(推进${distPoints}+躲波${wavePoints}+闪现${tpPoints}+存活${survivePoints})×${difficultyMult.toFixed(2)}`
+        breakdownText: nearMissPoints > 0
+          ? `(推进${distPoints}+躲波${wavePoints}+闪现${tpPoints}+擦波${nearMissPoints}+存活${survivePoints})×${difficultyMult.toFixed(2)}`
+          : `(推进${distPoints}+躲波${wavePoints}+闪现${tpPoints}+存活${survivePoints})×${difficultyMult.toFixed(2)}`
       };
     }
 
@@ -1907,12 +2165,23 @@
       }
     }
 
-    // 行动进行中且未手动拖离时，相机平滑跟随小黑（无地图边界限制）
+    // 行动进行中且未手动拖离时，相机平滑跟随小黑；胜利彩蛋期间平滑聚焦冬冬救援点
     function updateCamera(dt) {
-      if (game.phase !== 'playing' || view.manualPan) return;
-      const tx = game.player.x;
-      const ty = game.player.y;
-      const k = dt === null ? 1 : 1 - Math.exp(-dt * 12);
+      if (view.manualPan) return;
+      let tx = null;
+      let ty = null;
+      let speed = 12;
+      if (game.phase === 'playing') {
+        tx = game.player.x;
+        ty = game.player.y;
+      } else if (game.phase === 'won' && game.winAnim.active) {
+        tx = DONGDONG_POS.x;
+        ty = DONGDONG_POS.y;
+        speed = 7.5;
+      } else {
+        return;
+      }
+      const k = dt === null ? 1 : 1 - Math.exp(-dt * speed);
       view.camX += (tx - view.camX) * k;
       view.camY += (ty - view.camY) * k;
     }
@@ -2027,6 +2296,17 @@
       return getNextEmptySlot() === null;
     }
 
+    function resetVisualFx() {
+      game.lateBellFx.flashLife = 0;
+      game.lateBellFx.shakeLife = 0;
+      game.lateBellFx.bannerLife = 0;
+      game.lateBellFx.bannerText = '';
+      game.winAnim.active = false;
+      game.winAnim.completed = false;
+      game.winAnim.elapsed = 0;
+      game.winAnim.escapeSoundPlayed = false;
+    }
+
     function cancelHitFreeze() {
       game.hitFreeze.active = false;
       game.hitFreeze.remain = 0;
@@ -2057,6 +2337,9 @@
       if (game.hitInfo) {
         view.camX = game.hitInfo.x;
         view.camY = game.hitInfo.y;
+      } else if (game.phase === 'won') {
+        view.camX = DONGDONG_POS.x;
+        view.camY = DONGDONG_POS.y;
       }
       renderScene();
     }
@@ -2073,6 +2356,11 @@
       if (!game.hitFreeze.active) return;
       const { won, scoreData, lbResult } = game.hitFreeze;
       cancelHitFreeze();
+      if (won) {
+        game.winAnim.active = false;
+        game.winAnim.completed = true;
+        game.winAnim.elapsed = game.winAnim.duration;
+      }
       game.lastResultCache = { won, scoreData, lbResult };
       showResultModal(won, scoreData, lbResult);
     }
@@ -2091,6 +2379,7 @@
       game.effects = [];
       game.bells = buildBells(config);
       game.lateBellsSpawned = false;
+      resetVisualFx();
       game.setup = {
         spawn: null,
         bells: [null, null, null, null],
@@ -2150,6 +2439,7 @@
       game.effects = [];
       game.bells = buildBells(config);
       game.lateBellsSpawned = false;
+      resetVisualFx();
       game.initialSpawnDist = Math.hypot(sp.x - DONGDONG_POS.x, sp.y - DONGDONG_POS.y);
       game.player = {
         x: sp.x,
@@ -2169,6 +2459,8 @@
       }
       game.stats = {
         safeTpCount: 0,
+        nearMissCount: 0,
+        extremeNearMissCount: 0,
         minDistToDongdong: game.initialSpawnDist,
         dodgedWaveIds: new Set()
       };
@@ -2206,6 +2498,7 @@
       game.effects = [];
       game.bells = buildBells(config);
       game.lateBellsSpawned = false;
+      resetVisualFx();
       game.phase = 'config';
       view.manualPan = true;
       view.camX = DONGDONG_POS.x;
@@ -2282,16 +2575,64 @@
       if (game.stats) {
         game.stats.safeTpCount += 1;
       }
+
+      // 擦波极限闪避判定（Near Miss）：落点紧贴某道探测波边缘存活时给予声画正反馈
+      const nearInfo = findNearestWaveClearance(p.x, p.y, game.waves, HIT_PAD);
+      if (nearInfo && nearInfo.clearance <= NEAR_MISS_MARGIN) {
+        const isExtreme = nearInfo.clearance <= EXTREME_NEAR_MISS_MARGIN;
+        if (game.stats) {
+          game.stats.nearMissCount += 1;
+          if (isExtreme) game.stats.extremeNearMissCount += 1;
+        }
+        SoundEngine.playNearMiss(isExtreme);
+        game.effects.push({
+          type: 'nearMissText',
+          x: p.x,
+          y: p.y,
+          text: isExtreme
+            ? `极限擦波! ${nearInfo.clearance.toFixed(1)}m`
+            : `擦波闪避 ${nearInfo.clearance.toFixed(1)}m`,
+          extreme: isExtreme,
+          life: 0.9,
+          maxLife: 0.9
+        });
+        game.effects.push({
+          type: 'nearMissArc',
+          x: nearInfo.wave.x,
+          y: nearInfo.wave.y,
+          r2d: nearInfo.wave.currR2d,
+          angle: nearInfo.angle,
+          extreme: isExtreme,
+          life: 0.48,
+          maxLife: 0.48
+        });
+        for (let si = 0; si < (isExtreme ? 10 : 6); si++) {
+          const ang = nearInfo.angle + (Math.random() - 0.5) * 2.4;
+          const spd = 8 + Math.random() * (isExtreme ? 16 : 11);
+          game.effects.push({
+            type: 'spark',
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            color: isExtreme ? '#fde047' : '#5eead4',
+            life: 0.42,
+            maxLife: 0.42
+          });
+        }
+      }
+
       recordPlayProgress();
 
-      // 条件二：进入冬冬周围 90 米警戒圈内时，不管有没有扫到影子，剩下 4 口钟同时出现
+      // 条件二：进入冬冬周围警戒圈内时，不管有没有扫到影子，剩下 4 口钟同时出现（若本跳已直接获胜则不误播警报）
+      const rescueRadius = getRescueRadius(config);
       const distAfterTp = Math.hypot(p.x - DONGDONG_POS.x, p.y - DONGDONG_POS.y);
-      if (!game.lateBellsSpawned && distAfterTp <= LATE_BELL_TRIGGER_DIST) {
-        triggerLateBells();
+      if (!game.lateBellsSpawned && distAfterTp <= LATE_BELL_TRIGGER_DIST && distAfterTp >= rescueRadius) {
+        triggerLateBells('ring');
       }
 
       // 若落点已进入冬冬救援圈内，当帧直接获胜
-      if (distAfterTp < config.maxTeleportDist) {
+      if (distAfterTp < rescueRadius) {
         triggerWin();
         updateHud();
         renderScene();
@@ -2309,17 +2650,34 @@
       SoundEngine.syncBgm();
       SoundEngine.playWin();
 
-      for (let i = 0; i < 24; i++) {
-        const ang = (Math.PI * 2 * i) / 24;
-        const spd = 12 + Math.random() * 18;
+      // 清除 5 钟警示红闪/横幅，让胜利庆祝动画干净呈现
+      game.lateBellFx.flashLife = 0;
+      game.lateBellFx.shakeLife = 0;
+      game.lateBellFx.bannerLife = 0;
+      game.lateBellFx.bannerText = '';
+
+      // 启动「小黑奔向冬冬并携手瞬间闪走」胜利彩蛋动画（按空格/回车/点击仍可随时跳过进结算）
+      game.winAnim.active = true;
+      game.winAnim.completed = false;
+      game.winAnim.elapsed = 0;
+      game.winAnim.duration = 1.35;
+      game.winAnim.startX = game.player.x;
+      game.winAnim.startY = game.player.y;
+      game.winAnim.escapeSoundPlayed = false;
+
+      // 营救瞬间星火（暖金 + 青光交织）
+      for (let i = 0; i < 22; i++) {
+        const ang = (Math.PI * 2 * i) / 22 + (Math.random() - 0.5) * 0.15;
+        const spd = 10 + Math.random() * 18;
         game.effects.push({
           type: 'spark',
           x: DONGDONG_POS.x,
           y: DONGDONG_POS.y,
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd,
-          life: 0.9,
-          maxLife: 0.9
+          color: i % 2 === 0 ? '#fb923c' : '#2dd4bf',
+          life: 0.78,
+          maxLife: 0.78
         });
       }
 
@@ -2331,11 +2689,11 @@
         GlobalLeaderboard.markSandboxSkipped();
       }
 
-      // 短暂庆祝定格 0.55s 再弹出结算弹窗，让胜利火花完整呈现
+      // 播放 1.35s 携冬冬闪走小动画后再弹出结算弹窗
       game.hitFreeze = {
         active: true,
-        remain: 0.55,
-        duration: 0.55,
+        remain: game.winAnim.duration,
+        duration: game.winAnim.duration,
         won: true,
         scoreData,
         lbResult
@@ -2384,6 +2742,35 @@
       if (game.hitFreeze.active) {
         if (game.hitFreeze.won) {
           updateEffects(dt);
+          if (game.winAnim.active) {
+            game.winAnim.elapsed = Math.min(game.winAnim.duration, game.winAnim.elapsed + dt);
+            // 0.80s 时刻：小黑携冬冬双人空间闪现消失！
+            if (!game.winAnim.escapeSoundPlayed && game.winAnim.elapsed >= 0.80) {
+              game.winAnim.escapeSoundPlayed = true;
+              SoundEngine.playWinEscape();
+              game.effects.push({
+                type: 'winEscapeRing',
+                x: DONGDONG_POS.x,
+                y: DONGDONG_POS.y,
+                life: 0.55,
+                maxLife: 0.55
+              });
+              for (let i = 0; i < 28; i++) {
+                const ang = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.2;
+                const spd = 14 + Math.random() * 26;
+                game.effects.push({
+                  type: 'spark',
+                  x: DONGDONG_POS.x,
+                  y: DONGDONG_POS.y,
+                  vx: Math.cos(ang) * spd,
+                  vy: Math.sin(ang) * spd,
+                  color: i % 3 === 0 ? '#fde047' : (i % 3 === 1 ? '#2dd4bf' : '#fb923c'),
+                  life: 0.58,
+                  maxLife: 0.58
+                });
+              }
+            }
+          }
         }
         game.hitFreeze.remain -= dt;
         if (game.hitFreeze.remain <= 0) {
@@ -2404,16 +2791,26 @@
       }
 
       game.elapsed += dt;
+      if (game.lateBellFx.flashLife > 0) {
+        game.lateBellFx.flashLife = Math.max(0, game.lateBellFx.flashLife - dt);
+      }
+      if (game.lateBellFx.shakeLife > 0) {
+        game.lateBellFx.shakeLife = Math.max(0, game.lateBellFx.shakeLife - dt);
+      }
+      if (game.lateBellFx.bannerLife > 0) {
+        game.lateBellFx.bannerLife = Math.max(0, game.lateBellFx.bannerLife - dt);
+      }
       const p = game.player;
 
       if (p.shortCooldown > 0) {
         p.shortCooldown = Math.max(0, p.shortCooldown - dt);
       }
 
-      // 条件二：小黑进入冬冬周围 90 米警戒圈内时，剩下 4 口钟同时出现（同时用掉免失败机会）
+      // 条件二：小黑进入冬冬周围警戒圈内时，剩下 4 口钟同时出现（同时用掉免失败机会）
+      const rescueRadiusNow = getRescueRadius(config);
       const distToDongdongNow = Math.hypot(p.x - DONGDONG_POS.x, p.y - DONGDONG_POS.y);
-      if (!game.lateBellsSpawned && distToDongdongNow <= LATE_BELL_TRIGGER_DIST) {
-        triggerLateBells();
+      if (!game.lateBellsSpawned && distToDongdongNow <= LATE_BELL_TRIGGER_DIST && distToDongdongNow >= rescueRadiusNow) {
+        triggerLateBells('ring');
       }
 
       for (const bell of game.bells) {
@@ -2476,7 +2873,7 @@
             eff.hitWaveIds.add(wave.uid);
             if (!game.lateBellsSpawned) {
               // 第一次波扫到影子/印记：不算失败，只触发剩下 4 口钟同时出现
-              triggerLateBells();
+              triggerLateBells('shadow');
             } else {
               // 第二次波再扫到影子/印记（或 4 口钟已因靠近冬冬出现后再扫到影子）：直接算失败
               p.justTeleported = false;
@@ -2511,7 +2908,7 @@
       recordPlayProgress();
 
       const distToDongdong = Math.hypot(p.x - DONGDONG_POS.x, p.y - DONGDONG_POS.y);
-      if (distToDongdong < config.maxTeleportDist) {
+      if (distToDongdong < rescueRadiusNow) {
         triggerWin();
         return;
       }
@@ -2755,7 +3152,7 @@
       ctx2d.fillStyle = pal.bg;
       ctx2d.fillRect(0, 0, width, height);
 
-      // 受击定格初期轻微震屏（前 0.25s）
+      // 受击定格初期 / 5 钟齐鸣激活瞬间的轻微震屏
       let shakeX = 0;
       let shakeY = 0;
       if (game.hitFreeze.active && !game.hitFreeze.won) {
@@ -2765,6 +3162,12 @@
           shakeX = Math.sin(passed * 110) * amp;
           shakeY = Math.cos(passed * 130) * amp;
         }
+      } else if (game.lateBellFx.shakeLife > 0) {
+        const ratio = game.lateBellFx.shakeLife / game.lateBellFx.shakeMax;
+        const amp = ratio * 4.2;
+        const tNow = performance.now() * 0.085;
+        shakeX = Math.sin(tNow) * amp;
+        shakeY = Math.cos(tNow * 1.18) * amp;
       }
       ctx2d.save();
       if (shakeX !== 0 || shakeY !== 0) {
@@ -2822,7 +3225,8 @@
 
       const ddX = offsetX + (DONGDONG_POS.x - camX) * scale;
       const ddY = offsetY + (DONGDONG_POS.y - camY) * scale;
-      const winRadiusPx = config.maxTeleportDist * scale;
+      const rescueRadius = getRescueRadius(config);
+      const winRadiusPx = rescueRadius * scale;
 
       // 布置模式下绘制小黑出生点最小安全距离圈（仅当与视口相交时绘制）
       if (game.phase === 'setup') {
@@ -2849,7 +3253,7 @@
         }
       }
 
-      // 90m 警戒圈（单虚线）：闯入此圈即触发其余 4 口撼地钟同时现身
+      // 150m 警戒圈（单虚线）：闯入此圈即触发其余 4 口撼地钟同时现身
       const alertRadiusPx = LATE_BELL_TRIGGER_DIST * scale;
       if (circleIntersectsView(ddX, ddY, alertRadiusPx, width, height, 24)) {
         ctx2d.save();
@@ -2893,23 +3297,30 @@
           ctx2d.fillStyle = pal.dongColor;
           ctx2d.font = '11px sans-serif';
           ctx2d.textAlign = 'center';
-          ctx2d.fillText(`救援圈 (< ${config.maxTeleportDist}m)`, ddX, ringLabelY);
+          ctx2d.fillText(`救援圈 (< ${rescueRadius}m)`, ddX, ringLabelY);
         }
         ctx2d.restore();
       }
 
       const ddCoreR = Math.max(10.5, 2.2 * scale);
-      if (ddX + ddCoreR + 36 >= 0 && ddX - ddCoreR - 36 <= width && ddY + ddCoreR + 36 >= 0 && ddY - ddCoreR - 36 <= height) {
+      const winEscapedHideDong = game.phase === 'won' && (
+        game.winAnim.completed || (game.winAnim.active && game.winAnim.elapsed >= 0.80)
+      );
+      if (!winEscapedHideDong && ddX + ddCoreR + 36 >= 0 && ddX - ddCoreR - 36 <= width && ddY + ddCoreR + 36 >= 0 && ddY - ddCoreR - 36 <= height) {
         ctx2d.save();
+        const winBounceY = (game.phase === 'won' && game.winAnim.active && game.winAnim.elapsed >= 0.36)
+          ? -Math.abs(Math.sin((game.winAnim.elapsed - 0.36) * 18)) * 5.5
+          : 0;
+        const drawDdY = ddY + winBounceY;
         const pulse = 1 + Math.sin(performance.now() * 0.004) * 0.14;
         ctx2d.fillStyle = 'rgba(251, 146, 60, 0.18)';
         ctx2d.beginPath();
-        ctx2d.arc(ddX, ddY, Math.max(16, ddCoreR + 5) * pulse, 0, Math.PI * 2);
+        ctx2d.arc(ddX, drawDdY, Math.max(16, ddCoreR + 5) * pulse, 0, Math.PI * 2);
         ctx2d.fill();
 
         ctx2d.fillStyle = pal.dongColor;
         ctx2d.beginPath();
-        ctx2d.arc(ddX, ddY, ddCoreR, 0, Math.PI * 2);
+        ctx2d.arc(ddX, drawDdY, ddCoreR, 0, Math.PI * 2);
         ctx2d.fill();
         ctx2d.strokeStyle = '#fff7ed';
         ctx2d.lineWidth = 1.8;
@@ -2918,7 +3329,7 @@
         ctx2d.fillStyle = pal.text;
         ctx2d.font = 'bold 12px sans-serif';
         ctx2d.textAlign = 'center';
-        ctx2d.fillText('冬冬', ddX, ddY - ddCoreR - 5);
+        ctx2d.fillText('冬冬', ddX, drawDdY - ddCoreR - 5);
         ctx2d.restore();
       }
 
@@ -3001,9 +3412,97 @@
         const eff = game.effects[ei];
         const esX = offsetX + (eff.x - camX) * scale;
         const esY = offsetY + (eff.y - camY) * scale;
-        if (esX + 40 < 0 || esX - 40 > width || esY + 40 < 0 || esY - 40 > height) continue;
-
         const ratio = eff.life / eff.maxLife;
+
+        if (eff.type === 'nearMissArc') {
+          const rPx = eff.r2d * scale;
+          if (!circleIntersectsView(esX, esY, rPx, width, height, 24)) continue;
+          const halfArc = Math.min(0.42, Math.max(0.055, 36 / Math.max(14, rPx)));
+          const color = eff.extreme ? '#fde047' : '#5eead4';
+          ctx2d.save();
+          ctx2d.strokeStyle = color;
+          ctx2d.globalAlpha = Math.min(1, ratio * 1.15);
+          ctx2d.lineWidth = eff.extreme ? 5.2 : 4.0;
+          ctx2d.lineCap = 'round';
+          ctx2d.shadowColor = color;
+          ctx2d.shadowBlur = eff.extreme ? 14 : 10;
+          ctx2d.beginPath();
+          ctx2d.arc(esX, esY, rPx, eff.angle - halfArc, eff.angle + halfArc);
+          ctx2d.stroke();
+          ctx2d.restore();
+          continue;
+        }
+
+        if (eff.type === 'bellSpawnShock') {
+          const rad = (1 - ratio) * 62 + 10;
+          if (esX + rad + 20 < 0 || esX - rad - 20 > width || esY + rad + 20 < 0 || esY - rad - 20 > height) continue;
+          const shockColor = eff.z > 0 ? pal.waveAbove : (eff.z < 0 ? pal.waveBelow : pal.wavePlane);
+          ctx2d.save();
+          ctx2d.strokeStyle = shockColor;
+          ctx2d.globalAlpha = ratio * 0.9;
+          ctx2d.lineWidth = 2.6 * ratio + 1;
+          ctx2d.beginPath();
+          ctx2d.arc(esX, esY, rad, 0, Math.PI * 2);
+          ctx2d.stroke();
+
+          // 8 道短脉冲放射线，增强现身瞬间的冲击感
+          ctx2d.strokeStyle = '#fb7185';
+          ctx2d.globalAlpha = ratio * 0.72;
+          ctx2d.lineWidth = 1.6;
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * 2 * k) / 8 + (1 - ratio) * 0.25;
+            ctx2d.beginPath();
+            ctx2d.moveTo(esX + Math.cos(a) * (rad * 0.68), esY + Math.sin(a) * (rad * 0.68));
+            ctx2d.lineTo(esX + Math.cos(a) * (rad + 10), esY + Math.sin(a) * (rad + 10));
+            ctx2d.stroke();
+          }
+          ctx2d.restore();
+          continue;
+        }
+
+        if (eff.type === 'winEscapeRing') {
+          const prog = 1 - ratio;
+          const rad1 = prog * 78 + 8;
+          const rad2 = prog * 48 + 4;
+          if (esX + rad1 + 30 < 0 || esX - rad1 - 30 > width || esY + rad1 + 30 < 0 || esY - rad1 - 30 > height) continue;
+          ctx2d.save();
+          ctx2d.strokeStyle = '#2dd4bf';
+          ctx2d.globalAlpha = ratio * 0.95;
+          ctx2d.lineWidth = 3.2 * ratio + 1;
+          ctx2d.beginPath();
+          ctx2d.arc(esX, esY, rad1, 0, Math.PI * 2);
+          ctx2d.stroke();
+
+          ctx2d.strokeStyle = '#fb923c';
+          ctx2d.globalAlpha = ratio * 0.85;
+          ctx2d.lineWidth = 2.4 * ratio + 0.8;
+          ctx2d.beginPath();
+          ctx2d.arc(esX, esY, rad2, 0, Math.PI * 2);
+          ctx2d.stroke();
+
+          // 中心四角星光闪耀
+          const starR = (1 - prog * 0.45) * 26 * ratio;
+          if (starR > 1.5) {
+            ctx2d.fillStyle = '#fef08a';
+            ctx2d.globalAlpha = Math.min(1, ratio * 1.2);
+            ctx2d.beginPath();
+            for (let s = 0; s < 8; s++) {
+              const a = (Math.PI * s) / 4;
+              const r = s % 2 === 0 ? starR : starR * 0.26;
+              const sx = esX + Math.cos(a) * r;
+              const sy = esY + Math.sin(a) * r;
+              if (s === 0) ctx2d.moveTo(sx, sy);
+              else ctx2d.lineTo(sx, sy);
+            }
+            ctx2d.closePath();
+            ctx2d.fill();
+          }
+          ctx2d.restore();
+          continue;
+        }
+
+        if (esX + 90 < 0 || esX - 90 > width || esY + 90 < 0 || esY - 90 > height) continue;
+
         if (eff.type === 'afterimage') {
           const shadowR = Math.max(6, PLAYER_RADIUS * 2.3 * scale);
           drawCatSilhouette(esX, esY, shadowR, eff.facing, 0, Math.max(0.18, ratio * 0.55), pal);
@@ -3051,9 +3550,26 @@
           ctx2d.arc(esX, esY, rad, 0, Math.PI * 2);
           ctx2d.stroke();
           ctx2d.restore();
+        } else if (eff.type === 'nearMissText') {
+          const prog = 1 - ratio;
+          const risePx = 18 + prog * 28;
+          const popScale = prog < 0.16 ? (0.78 + (prog / 0.16) * 0.34) : (prog < 0.30 ? (1.12 - ((prog - 0.16) / 0.14) * 0.12) : 1.0);
+          ctx2d.save();
+          ctx2d.translate(esX, esY - risePx);
+          ctx2d.scale(popScale, popScale);
+          ctx2d.globalAlpha = Math.min(1, ratio * 1.6);
+          ctx2d.font = eff.extreme ? 'bold 13px sans-serif' : 'bold 12px sans-serif';
+          ctx2d.textAlign = 'center';
+          ctx2d.textBaseline = 'middle';
+          ctx2d.lineWidth = 3.5;
+          ctx2d.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+          ctx2d.strokeText(eff.text, 0, 0);
+          ctx2d.fillStyle = eff.extreme ? '#fde047' : '#5eead4';
+          ctx2d.fillText(eff.text, 0, 0);
+          ctx2d.restore();
         } else if (eff.type === 'spark') {
           ctx2d.save();
-          ctx2d.fillStyle = pal.dongColor;
+          ctx2d.fillStyle = eff.color || pal.dongColor;
           ctx2d.globalAlpha = ratio;
           ctx2d.beginPath();
           ctx2d.arc(esX, esY, 3.2 * ratio + 1, 0, Math.PI * 2);
@@ -3206,7 +3722,180 @@
           }
         }
 
-        if (psX + catRadiusPx + 36 >= 0 && psX - catRadiusPx - 36 <= width && psY + catRadiusPx + 36 >= 0 && psY - catRadiusPx - 36 <= height) {
+        const showWinSequence = game.phase === 'won' && (game.winAnim.active || game.winAnim.completed);
+        if (showWinSequence) {
+          const sx0 = offsetX + (game.winAnim.startX - camX) * scale;
+          const sy0 = offsetY + (game.winAnim.startY - camY) * scale;
+          const standOffsetX = Math.max(catRadiusPx * 1.15, ddCoreR + catRadiusPx * 0.65);
+          const meetX = ddX - standOffsetX;
+          const meetY = ddY;
+          const dashFacing = Math.atan2(meetY - sy0, meetX - sx0);
+
+          if (game.winAnim.active) {
+            const t = game.winAnim.elapsed;
+            if (t < 0.36) {
+              // 阶段一：小黑高速残影突进到冬冬身旁
+              const u = Math.min(1, t / 0.36);
+              const ease = 1 - Math.pow(1 - u, 3);
+              const curX = sx0 + (meetX - sx0) * ease;
+              const curY = sy0 + (meetY - sy0) * ease;
+              // 3 道青色高速残影
+              for (let ai = 1; ai <= 3; ai++) {
+                const au = Math.max(0, u - ai * 0.14);
+                const ae = 1 - Math.pow(1 - au, 3);
+                const ax = sx0 + (meetX - sx0) * ae;
+                const ay = sy0 + (meetY - sy0) * ae;
+                drawCatSilhouette(ax, ay, catRadiusPx * (1 - ai * 0.06), dashFacing, u * 16, (0.48 - ai * 0.12) * (1 - u * 0.35), pal);
+              }
+              drawCatSilhouette(curX, curY, catRadiusPx, dashFacing, u * 18, 1, pal);
+            } else if (t < 0.80) {
+              // 阶段二：抵达冬冬身旁，蓄力双人空间闪现 + 「走咯！」气泡
+              const u = (t - 0.36) / 0.44;
+              const hopY = -Math.abs(Math.sin(u * Math.PI * 2.5)) * 4.5;
+              const centerX = (meetX + ddX) * 0.5;
+              const centerY = ddY;
+              const chargeR = Math.max(24, standOffsetX + 18) * (1.28 - u * 0.45);
+
+              ctx2d.save();
+              const grad = ctx2d.createRadialGradient(centerX, centerY, 2, centerX, centerY, chargeR);
+              grad.addColorStop(0, 'rgba(45, 212, 191, 0.28)');
+              grad.addColorStop(0.65, 'rgba(251, 146, 60, 0.16)');
+              grad.addColorStop(1, 'rgba(45, 212, 191, 0)');
+              ctx2d.fillStyle = grad;
+              ctx2d.beginPath();
+              ctx2d.arc(centerX, centerY, chargeR, 0, Math.PI * 2);
+              ctx2d.fill();
+
+              ctx2d.strokeStyle = '#5eead4';
+              ctx2d.globalAlpha = 0.45 + u * 0.5;
+              ctx2d.lineWidth = 2.2;
+              ctx2d.setLineDash([6, 4]);
+              ctx2d.beginPath();
+              ctx2d.arc(centerX, centerY, chargeR, u * 5, u * 5 + Math.PI * 1.75);
+              ctx2d.stroke();
+              ctx2d.setLineDash([]);
+              ctx2d.restore();
+
+              drawCatSilhouette(meetX, meetY + hopY, catRadiusPx, 0, u * 12, 1, pal);
+
+              // 「走咯！」元气漫画小气泡
+              const bubbleAlpha = Math.min(1, u * 4.5);
+              const bx = meetX;
+              const by = meetY - catRadiusPx - 24;
+              ctx2d.save();
+              ctx2d.globalAlpha = bubbleAlpha;
+              ctx2d.font = 'bold 11px sans-serif';
+              const bTxt = '走咯！';
+              const bw = ctx2d.measureText(bTxt).width + 16;
+              const bh = 21;
+              ctx2d.fillStyle = 'rgba(15, 23, 42, 0.92)';
+              ctx2d.strokeStyle = '#5eead4';
+              ctx2d.lineWidth = 1.4;
+              ctx2d.beginPath();
+              if (ctx2d.roundRect) {
+                ctx2d.roundRect(bx - bw / 2, by - bh / 2, bw, bh, 9);
+              } else {
+                ctx2d.rect(bx - bw / 2, by - bh / 2, bw, bh);
+              }
+              ctx2d.fill();
+              ctx2d.stroke();
+              ctx2d.fillStyle = '#ccfbf1';
+              ctx2d.textAlign = 'center';
+              ctx2d.textBaseline = 'middle';
+              ctx2d.fillText(bTxt, bx, by + 0.5);
+              ctx2d.restore();
+            } else {
+              // 阶段三：0.80s ~ 1.35s 小黑与冬冬一同化光闪现撤离
+              const u = Math.min(1, (t - 0.80) / 0.55);
+              const centerX = (meetX + ddX) * 0.5;
+              const centerY = ddY;
+              // 瞬间收缩拉长的空间闪现光柱
+              if (u < 0.55) {
+                const beamU = u / 0.55;
+                const beamW = Math.max(2, (1 - beamU) * 24);
+                const beamH = 44 + beamU * 88;
+                ctx2d.save();
+                const bGrad = ctx2d.createLinearGradient(centerX, centerY - beamH, centerX, centerY + beamH * 0.45);
+                bGrad.addColorStop(0, 'rgba(94, 234, 212, 0)');
+                bGrad.addColorStop(0.45, `rgba(94, 234, 212, ${(1 - beamU) * 0.85})`);
+                bGrad.addColorStop(0.65, `rgba(253, 224, 71, ${(1 - beamU) * 0.9})`);
+                bGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+                ctx2d.fillStyle = bGrad;
+                ctx2d.beginPath();
+                ctx2d.ellipse(centerX, centerY - beamH * 0.2, beamW, beamH * 0.65, 0, 0, Math.PI * 2);
+                ctx2d.fill();
+                ctx2d.restore();
+              }
+              // 飘升「冬冬已带离！」微光徽章
+              const tagY = centerY - 22 - u * 20;
+              const tagAlpha = u < 0.2 ? u / 0.2 : Math.max(0.25, 1 - (u - 0.55) * 1.4);
+              ctx2d.save();
+              ctx2d.globalAlpha = Math.max(0, Math.min(1, tagAlpha));
+              ctx2d.font = 'bold 13px sans-serif';
+              ctx2d.textAlign = 'center';
+              ctx2d.textBaseline = 'middle';
+              ctx2d.lineWidth = 3.5;
+              ctx2d.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+              ctx2d.strokeText('冬冬已带离！', centerX, tagY);
+              ctx2d.fillStyle = '#fde047';
+              ctx2d.fillText('冬冬已带离！', centerX, tagY);
+              ctx2d.restore();
+            }
+          } else {
+            // 结算后「查看战局现场」：展示营救瞬移轨迹与撤离星标
+            ctx2d.save();
+            ctx2d.setLineDash([5, 5]);
+            ctx2d.strokeStyle = 'rgba(45, 212, 191, 0.72)';
+            ctx2d.lineWidth = 2;
+            ctx2d.beginPath();
+            ctx2d.moveTo(sx0, sy0);
+            ctx2d.lineTo(ddX, ddY);
+            ctx2d.stroke();
+            ctx2d.setLineDash([]);
+
+            drawCatSilhouette(sx0, sy0, catRadiusPx * 0.92, dashFacing, 0, 0.45, pal);
+
+            const starR = 13;
+            ctx2d.fillStyle = '#fde047';
+            ctx2d.strokeStyle = '#2dd4bf';
+            ctx2d.lineWidth = 1.6;
+            ctx2d.beginPath();
+            for (let s = 0; s < 8; s++) {
+              const a = (Math.PI * s) / 4;
+              const r = s % 2 === 0 ? starR : starR * 0.36;
+              const px = ddX + Math.cos(a) * r;
+              const py = ddY + Math.sin(a) * r;
+              if (s === 0) ctx2d.moveTo(px, py);
+              else ctx2d.lineTo(px, py);
+            }
+            ctx2d.closePath();
+            ctx2d.fill();
+            ctx2d.stroke();
+
+            const badgeTxt = '已携冬冬闪现撤离';
+            ctx2d.font = 'bold 11px sans-serif';
+            const bw = ctx2d.measureText(badgeTxt).width + 16;
+            const bh = 22;
+            const bx = ddX - bw / 2;
+            const by = ddY - 34;
+            ctx2d.fillStyle = 'rgba(15, 23, 42, 0.90)';
+            ctx2d.strokeStyle = '#2dd4bf';
+            ctx2d.lineWidth = 1.4;
+            ctx2d.beginPath();
+            if (ctx2d.roundRect) {
+              ctx2d.roundRect(bx, by, bw, bh, 8);
+            } else {
+              ctx2d.rect(bx, by, bw, bh);
+            }
+            ctx2d.fill();
+            ctx2d.stroke();
+            ctx2d.fillStyle = '#ccfbf1';
+            ctx2d.textAlign = 'center';
+            ctx2d.textBaseline = 'middle';
+            ctx2d.fillText(badgeTxt, ddX, by + bh / 2);
+            ctx2d.restore();
+          }
+        } else if (psX + catRadiusPx + 36 >= 0 && psX - catRadiusPx - 36 <= width && psY + catRadiusPx + 36 >= 0 && psY - catRadiusPx - 36 <= height) {
           drawCatSilhouette(psX, psY, catRadiusPx, p.facing, p.walkPhase, 1, pal);
 
           // 0.2s 瞬移冷却弧形进度指示器
@@ -3299,11 +3988,72 @@
         }
       }
 
-      // 闭合受击震屏 transform
+      // 闭合受击/激活震屏 transform
       ctx2d.restore();
 
-      // 画面边缘「冬冬方向箭头 + 距离指示器」（当冬冬超出当前视野时显示）
+      // 5 钟齐鸣激活瞬间：画面边缘红闪警示暗角（不遮挡核心视野）
+      if (game.lateBellFx.flashLife > 0) {
+        const fRatio = game.lateBellFx.flashLife / game.lateBellFx.flashMax;
+        const pulse = 0.72 + 0.28 * Math.sin((1 - fRatio) * Math.PI * 3);
+        const edgeAlpha = Math.min(0.42, fRatio * 0.42 * pulse);
+        const cx = width * 0.5;
+        const cy = height * 0.5;
+        const innerR = Math.min(width, height) * 0.26;
+        const outerR = Math.hypot(cx, cy);
+        ctx2d.save();
+        const vGrad = ctx2d.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+        vGrad.addColorStop(0, 'rgba(244, 63, 94, 0)');
+        vGrad.addColorStop(0.68, `rgba(244, 63, 94, ${(edgeAlpha * 0.28).toFixed(3)})`);
+        vGrad.addColorStop(1, `rgba(225, 29, 72, ${edgeAlpha.toFixed(3)})`);
+        ctx2d.fillStyle = vGrad;
+        ctx2d.fillRect(0, 0, width, height);
+        ctx2d.restore();
+      }
+
+      // 5 钟激活顶部警示横幅（自动淡入淡出，完全不拦截点击）
+      if (game.lateBellFx.bannerLife > 0 && game.lateBellFx.bannerText) {
+        const elapsedBanner = game.lateBellFx.bannerMax - game.lateBellFx.bannerLife;
+        const fadeIn = Math.min(1, elapsedBanner / 0.18);
+        const fadeOut = Math.min(1, game.lateBellFx.bannerLife / 0.42);
+        const alpha = fadeIn * fadeOut;
+        const slideY = 22 + (1 - fadeIn) * -10;
+        ctx2d.save();
+        ctx2d.globalAlpha = alpha;
+        ctx2d.font = 'bold 12px sans-serif';
+        const txt = game.lateBellFx.bannerText;
+        const tw = ctx2d.measureText(txt).width;
+        const bw = Math.min(width - 24, tw + 34);
+        const bh = 30;
+        const bx = (width - bw) * 0.5;
+        const by = slideY;
+        ctx2d.fillStyle = 'rgba(28, 12, 22, 0.90)';
+        ctx2d.strokeStyle = 'rgba(251, 113, 133, 0.85)';
+        ctx2d.lineWidth = 1.5;
+        ctx2d.beginPath();
+        if (ctx2d.roundRect) {
+          ctx2d.roundRect(bx, by, bw, bh, 15);
+        } else {
+          ctx2d.rect(bx, by, bw, bh);
+        }
+        ctx2d.fill();
+        ctx2d.stroke();
+
+        // 左侧警示脉冲圆点
+        ctx2d.fillStyle = '#fb7185';
+        ctx2d.beginPath();
+        ctx2d.arc(bx + 14, by + bh * 0.5, 4, 0, Math.PI * 2);
+        ctx2d.fill();
+
+        ctx2d.fillStyle = '#ffe4e6';
+        ctx2d.textAlign = 'center';
+        ctx2d.textBaseline = 'middle';
+        ctx2d.fillText(txt, bx + bw * 0.5 + 5, by + bh * 0.5 + 0.5);
+        ctx2d.restore();
+      }
+
+      // 画面边缘「冬冬 + 屏外 2~5 号撼地钟方向箭头」（超出当前视野时显示）
       if (game.phase === 'playing' || game.phase === 'lost' || game.phase === 'won') {
+        const placedEdgeBadges = [];
         const margin = 14;
         const ddInView = ddX >= margin && ddX <= width - margin && ddY >= margin && ddY <= height - margin;
         if (!ddInView) {
@@ -3327,6 +4077,7 @@
           const tEdge = Math.min(tx, ty, 1);
           const ix = boxCX + vx * tEdge;
           const iy = boxCY + vy * tEdge;
+          placedEdgeBadges.push({ x: ix, y: iy });
 
           const distToDd = Math.hypot(p.x - DONGDONG_POS.x, p.y - DONGDONG_POS.y);
           const label = `冬冬 ${Math.round(distToDd)}m`;
@@ -3373,6 +4124,105 @@
           ctx2d.closePath();
           ctx2d.fill();
           ctx2d.restore();
+        }
+
+        // 屏外 2~5 号撼地钟方向指示（放大视角时也能看清各钟方位与蓄力预警）
+        if (game.lateBellsSpawned && game.bells.length > 1) {
+          const padLeft = 46;
+          const padRight = 46;
+          const padTop = 52;
+          const padBottom = 42;
+          const halfW = Math.max(20, (width - padLeft - padRight) * 0.5);
+          const halfH = Math.max(20, (height - padTop - padBottom) * 0.5);
+          const boxCX = padLeft + halfW;
+          const boxCY = padTop + halfH;
+          const nowMs = performance.now();
+
+          for (let bi = 0; bi < game.bells.length; bi++) {
+            const bell = game.bells[bi];
+            if ((bell.num || 1) <= 1) continue; // 1 号钟与冬冬同点，避免与冬冬箭头重叠
+            const bsX = offsetX + (bell.x - camX) * scale;
+            const bsY = offsetY + (bell.y - camY) * scale;
+            if (bsX >= margin && bsX <= width - margin && bsY >= margin && bsY <= height - margin) continue;
+
+            const vx = bsX - boxCX;
+            const vy = bsY - boxCY;
+            const tx = Math.abs(vx) > 0.001 ? halfW / Math.abs(vx) : Infinity;
+            const ty = Math.abs(vy) > 0.001 ? halfH / Math.abs(vy) : Infinity;
+            const tEdge = Math.min(tx, ty, 1);
+            let ix = boxCX + vx * tEdge;
+            let iy = boxCY + vy * tEdge;
+
+            // 与已有边缘标签发生重叠时沿边轻微错开
+            const onVertEdge = tx <= ty;
+            for (let attempt = 0; attempt < 4; attempt++) {
+              let overlapped = false;
+              for (let pi = 0; pi < placedEdgeBadges.length; pi++) {
+                if (Math.hypot(ix - placedEdgeBadges[pi].x, iy - placedEdgeBadges[pi].y) < 34) {
+                  overlapped = true;
+                  const dir = attempt % 2 === 0 ? 1 : -1;
+                  const step = (Math.floor(attempt / 2) + 1) * 28 * dir;
+                  if (onVertEdge) {
+                    iy = Math.max(padTop, Math.min(height - padBottom, iy + step));
+                  } else {
+                    ix = Math.max(padLeft, Math.min(width - padRight, ix + step));
+                  }
+                  break;
+                }
+              }
+              if (!overlapped) break;
+            }
+            placedEdgeBadges.push({ x: ix, y: iy });
+
+            const ang = Math.atan2(bsY - iy, bsX - ix);
+            const distM = Math.round(Math.hypot(p.x - bell.x, p.y - bell.y));
+            const zMark = bell.z > 0 ? '↑' : (bell.z < 0 ? '↓' : '');
+            const bColor = bell.z > 0 ? pal.waveAbove : (bell.z < 0 ? pal.waveBelow : pal.wavePlane);
+            const label = `钟${bell.num}${zMark} ${distM}m`;
+            const warnPulse = bell.chargeWarn ? (1 + Math.sin(nowMs * 0.022) * 0.09) : 1;
+
+            ctx2d.save();
+            ctx2d.translate(ix, iy);
+            ctx2d.scale(warnPulse, warnPulse);
+
+            ctx2d.font = 'bold 10px sans-serif';
+            const tw = ctx2d.measureText(label).width;
+            const pillW = tw + 16;
+            const pillH = 20;
+            ctx2d.fillStyle = bell.chargeWarn ? 'rgba(30, 18, 32, 0.92)' : 'rgba(15, 23, 42, 0.84)';
+            ctx2d.strokeStyle = bell.chargeWarn ? '#fb7185' : bColor;
+            ctx2d.lineWidth = bell.chargeWarn ? 1.8 : 1.3;
+            ctx2d.beginPath();
+            if (ctx2d.roundRect) {
+              ctx2d.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 10);
+            } else {
+              ctx2d.rect(-pillW / 2, -pillH / 2, pillW, pillH);
+            }
+            ctx2d.fill();
+            ctx2d.stroke();
+
+            ctx2d.fillStyle = bell.chargeWarn ? '#fecdd3' : bColor;
+            ctx2d.textAlign = 'center';
+            ctx2d.textBaseline = 'middle';
+            ctx2d.fillText(label, 0, 0.5);
+
+            const ca = Math.abs(Math.cos(ang));
+            const sa = Math.abs(Math.sin(ang));
+            const edgeDist = Math.min(
+              ca > 0.001 ? (pillW * 0.5) / ca : Infinity,
+              sa > 0.001 ? (pillH * 0.5) / sa : Infinity
+            );
+            const tipDist = edgeDist + 4;
+            ctx2d.rotate(ang);
+            ctx2d.fillStyle = bell.chargeWarn ? '#fb7185' : bColor;
+            ctx2d.beginPath();
+            ctx2d.moveTo(tipDist + 6, 0);
+            ctx2d.lineTo(tipDist - 1.5, -4);
+            ctx2d.lineTo(tipDist - 1.5, 4);
+            ctx2d.closePath();
+            ctx2d.fill();
+            ctx2d.restore();
+          }
         }
       }
 
@@ -3591,6 +4441,11 @@
       document.getElementById('val-interval').textContent = `${config.interval.toFixed(1)} 秒`;
       document.getElementById('val-wave-speed').textContent = `${config.waveSpeed} 米/秒`;
       document.getElementById('val-tp-dist').textContent = `${config.maxTeleportDist} 米`;
+      const elTpHint = document.getElementById('val-tp-hint');
+      if (elTpHint) {
+        const rescueR = getRescueRadius(config);
+        elTpHint.textContent = `局内可自由闪现 ≤ 此距离的任意位置；闯入冬冬 ${LATE_BELL_TRIGGER_DIST} 米警戒圈触发后 4 钟，进入救援圈（当前 ${rescueR} 米，封顶 ${RESCUE_RADIUS_MAX} 米）即获胜。`;
+      }
 
       const mult = computeDifficultyMultiplier(config);
       if (elCfgDiffBadge) {
@@ -3726,7 +4581,7 @@
         badge.textContent = config.mode === 'standard' ? '救援成功 · 标准榜' : '救援成功 · 沙盒';
         badge.className = 'inline-flex px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
         title.textContent = '冬冬已成功救出！';
-        desc.textContent = `你成功躲开了所有撼地钟检测波，抵达了距冬冬不足 ${config.maxTeleportDist} 米的救援范围内。`;
+        desc.textContent = `你成功躲开了所有撼地钟检测波，抵达了距冬冬不足 ${getRescueRadius(config)} 米的救援范围内。`;
       } else {
         badge.textContent = config.mode === 'standard' ? '任务失败 · 标准榜' : '任务失败 · 沙盒';
         badge.className = 'inline-flex px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40';
@@ -3746,7 +4601,8 @@
       document.getElementById('result-score').textContent = `${scoreData.totalScore.toLocaleString('zh-CN')} 分`;
       document.getElementById('result-time').textContent = `${game.elapsed.toFixed(1)} 秒`;
       document.getElementById('result-diff').textContent = `×${scoreData.difficultyMult.toFixed(2)}（速${config.waveSpeed}·隔${config.interval.toFixed(1)}s·距${config.maxTeleportDist}m）`;
-      document.getElementById('result-tp').textContent = `闪现 ${scoreData.safeTpCount} 次 · 躲波 ${scoreData.dodgedWaves} 道 · 推进 ${Math.round(scoreData.closerDist)}m`;
+      const nearText = scoreData.nearMissCount > 0 ? ` · 擦波 ${scoreData.nearMissCount} 次` : '';
+      document.getElementById('result-tp').textContent = `闪现 ${scoreData.safeTpCount} 次 · 躲波 ${scoreData.dodgedWaves} 道${nearText} · 推进 ${Math.round(scoreData.closerDist)}m`;
       document.getElementById('result-breakdown').textContent = scoreData.breakdownText;
 
       const elRank = document.getElementById('result-rank');
