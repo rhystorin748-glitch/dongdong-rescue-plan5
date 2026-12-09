@@ -35,3 +35,7 @@
   - 下载页面：https://github.com/rhystorin748-glitch/dongdong-rescue-plan5/releases/latest
   - **macOS 版**：下载 `Dongdong-Rescue-Mac.dmg`
   - **Windows 版**：下载 `Dongdong-Rescue-Windows.exe`
+
+> **首次打开桌面版被系统拦截怎么办？（因独立小游戏未购买付费开发者证书，属正常现象）**
+> - **macOS**：将应用拖入「应用程序」后，若提示 *“无法验证开发者”*，点击「完成/取消」，打开 **系统设置 → 隐私与安全性**，滑到最下方点击 **「仍要打开」** 即可（或右键应用选「打开」）；若提示 *“已损坏，无法打开”*，打开「终端」执行 `xattr -cr /Applications/冬冬拯救行动方案五.app` 后再双击即可。
+> - **Windows**：若弹出 *“Windows 已保护你的电脑（Microsoft Defender SmartScreen）”*，点击弹窗中的 **「更多信息」** → 点击下方 **「仍要运行」** 即可正常安装启动。

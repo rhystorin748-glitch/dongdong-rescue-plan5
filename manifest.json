@@ -1,0 +1,25 @@
+{
+  "name": "冬冬拯救行动方案五：躲避撼地钟",
+  "short_name": "躲避撼地钟",
+  "description": "源自《罗小黑战记》番外第44集：扮演小黑在五口立体撼地钟的探测波阵中精准闪现突围，救出冬冬！",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b111a",
+  "theme_color": "#0b111a",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
