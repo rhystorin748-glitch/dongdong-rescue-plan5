@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>冬冬拯救行动方案五：躲避撼地钟</title>
   <meta name="description" content="源自《罗小黑战记》番外第 44 集：扮演小黑在五口立体撼地钟的探测波阵中精准闪现突围，救出冬冬！支持网页直玩、手机触屏与全球实时排行榜。" />
   <meta name="theme-color" content="#0b111a" />
@@ -53,12 +53,38 @@
     input[type="range"] {
       cursor: pointer;
     }
-    /* 整体铺满浏览器窗口，画布占据剩余空间 */
+    /* 整体铺满浏览器窗口，画布占据剩余空间（兼顾 iOS PWA 刘海屏 / 灵动岛安全区） */
     #app-shell {
       height: 100vh;
       height: 100dvh;
       display: flex;
       flex-direction: column;
+      padding-top: calc(12px + env(safe-area-inset-top, 0px));
+      padding-right: calc(12px + env(safe-area-inset-right, 0px));
+      padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      padding-left: calc(12px + env(safe-area-inset-left, 0px));
+    }
+    @media (min-width: 640px) {
+      #app-shell {
+        padding-top: calc(16px + env(safe-area-inset-top, 0px));
+        padding-right: calc(20px + env(safe-area-inset-right, 0px));
+        padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        padding-left: calc(20px + env(safe-area-inset-left, 0px));
+      }
+    }
+    .safe-modal-inset {
+      padding-top: calc(12px + env(safe-area-inset-top, 0px));
+      padding-right: calc(12px + env(safe-area-inset-right, 0px));
+      padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      padding-left: calc(12px + env(safe-area-inset-left, 0px));
+    }
+    @media (min-width: 640px) {
+      .safe-modal-inset {
+        padding-top: calc(18px + env(safe-area-inset-top, 0px));
+        padding-right: calc(18px + env(safe-area-inset-right, 0px));
+        padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        padding-left: calc(18px + env(safe-area-inset-left, 0px));
+      }
     }
     #game-main {
       flex: 1 1 auto;
@@ -247,7 +273,10 @@
     }
     @media (max-width: 680px) {
       #app-shell {
-        padding: 6px;
+        padding-top: calc(6px + env(safe-area-inset-top, 0px));
+        padding-right: calc(6px + env(safe-area-inset-right, 0px));
+        padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+        padding-left: calc(6px + env(safe-area-inset-left, 0px));
         gap: 6px;
       }
       header {
@@ -296,8 +325,8 @@
     }
     .intro-audio-bar {
       position: absolute;
-      top: 14px;
-      right: 16px;
+      top: calc(14px + env(safe-area-inset-top, 0px));
+      right: calc(16px + env(safe-area-inset-right, 0px));
       z-index: 2;
       display: flex;
       align-items: center;
@@ -318,8 +347,8 @@
     }
     .intro-skip-hint {
       position: absolute;
-      right: 18px;
-      bottom: 16px;
+      right: calc(18px + env(safe-area-inset-right, 0px));
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
       z-index: 2;
       color: rgba(148, 163, 184, 0.78);
       background: rgba(15, 23, 42, 0.62);
@@ -737,7 +766,7 @@
       </div>
 
       <!-- 1. 开局前参数设置弹窗（必须选完参数才能开始） -->
-      <div id="modal-config" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-sm overflow-y-auto">
+      <div id="modal-config" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-5 safe-modal-inset bg-black/65 backdrop-blur-sm overflow-y-auto">
         <div class="w-full max-w-2xl bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl p-4 sm:p-6 my-auto">
           <div class="flex items-start justify-between gap-3 pb-3 border-b border-[var(--border)]">
             <div>
@@ -856,7 +885,7 @@
       </div>
 
       <!-- 2. 结算弹窗（胜利 / 失败） -->
-      <div id="modal-result" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm">
+      <div id="modal-result" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-4 safe-modal-inset bg-black/60 backdrop-blur-sm">
         <div class="result-card bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl p-4 sm:p-5 text-center my-auto relative">
           <div class="shrink-0 pb-2.5">
             <button id="btn-inspect-top" type="button" class="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
@@ -910,8 +939,9 @@
                   当前为自定义沙盒模式，本局仅计入本地记录；切换「标准模式」即可上传全球实时榜。
                 </div>
                 <div class="lb-name-bar">
-                  <span>玩家名：</span>
-                  <input id="global-player-name" type="text" maxlength="20" class="lb-name-input" placeholder="输入昵称（自动保存）" />
+                  <span class="shrink-0">玩家名：</span>
+                  <input id="global-player-name" type="text" maxlength="20" class="lb-name-input" placeholder="输入昵称（自动保存 · 下局生效）" />
+                  <span id="global-name-hint" class="shrink-0 text-[10px] text-[var(--muted-foreground)]">下局生效</span>
                 </div>
                 <div id="result-global-leaderboard" class="lb-list"></div>
               </div>
@@ -941,7 +971,7 @@
       </div>
 
       <!-- 3. 一页式玩法图解弹窗（方便新玩家快速看懂规则，层级高于参数弹窗） -->
-      <div id="modal-guide" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm overflow-y-auto">
+      <div id="modal-guide" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 safe-modal-inset bg-black/70 backdrop-blur-sm overflow-y-auto">
         <div class="w-full max-w-2xl bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl p-4 sm:p-6 my-auto">
           <div class="flex items-start justify-between gap-3 pb-3 border-b border-[var(--border)]">
             <div>
@@ -1858,11 +1888,12 @@
     // 难度系数、胜负计分与本地历史排行榜存储
     // =========================================================================
     // 波速越快(基准10m/s)、波间隔越短(基准3.5s)、最大传送距离越小(基准30m)，难度系数越高
+    // 统一按 2 位小数取整，确保展示倍率、总分计算与 Supabase 服务端校验完全一致
     function computeDifficultyMultiplier(cfg) {
       const speedFactor = Math.pow(Math.max(1, cfg.waveSpeed) / 10, 0.75);
       const intervalFactor = Math.pow(3.5 / Math.max(0.5, cfg.interval), 0.75);
       const tpFactor = Math.pow(30 / Math.max(5, cfg.maxTeleportDist), 0.75);
-      return speedFactor * intervalFactor * tpFactor;
+      return Number((speedFactor * intervalFactor * tpFactor).toFixed(2));
     }
 
     function recordPlayProgress() {
@@ -4742,8 +4773,15 @@
     }
 
     const elGlobalNameInput = document.getElementById('global-player-name');
+    const elGlobalNameHint = document.getElementById('global-name-hint');
     const elCfgNameInput = document.getElementById('cfg-player-name');
     const elModalGuide = document.getElementById('modal-guide');
+
+    function resetGlobalNameHint() {
+      if (!elGlobalNameHint) return;
+      elGlobalNameHint.textContent = '下局生效';
+      elGlobalNameHint.className = 'shrink-0 text-[10px] text-[var(--muted-foreground)]';
+    }
 
     function syncPlayerNameInputs(nextName) {
       const val = typeof nextName === 'string' && nextName.trim()
@@ -4758,7 +4796,7 @@
       return val;
     }
 
-    function bindPlayerNameInput(inputEl) {
+    function bindPlayerNameInput(inputEl, isResultInput) {
       if (!inputEl) return;
       inputEl.value = GlobalLeaderboard.getPlayerName();
       inputEl.addEventListener('keydown', (e) => {
@@ -4769,14 +4807,19 @@
       });
       inputEl.addEventListener('keyup', (e) => e.stopPropagation());
       const commitName = () => {
-        syncPlayerNameInputs(inputEl.value);
+        const prev = GlobalLeaderboard.getPlayerName();
+        const next = syncPlayerNameInputs(inputEl.value);
+        if (isResultInput && elGlobalNameHint && next !== prev) {
+          elGlobalNameHint.textContent = '已保存·下局生效';
+          elGlobalNameHint.className = 'shrink-0 text-[10px] text-teal-300 font-semibold';
+        }
       };
       inputEl.addEventListener('change', commitName);
       inputEl.addEventListener('blur', commitName);
     }
 
-    bindPlayerNameInput(elGlobalNameInput);
-    bindPlayerNameInput(elCfgNameInput);
+    bindPlayerNameInput(elGlobalNameInput, true);
+    bindPlayerNameInput(elCfgNameInput, false);
 
     function openGuideModal() {
       if (!elModalGuide) return;
@@ -4866,7 +4909,15 @@
         lbContainer.appendChild(renderLeaderboardRow(lbResult.entry, lbResult.rank, lbResult.entry.id));
       }
 
+      const elBtnRetrySame = document.getElementById('btn-retry-same');
+      if (elBtnRetrySame) {
+        elBtnRetrySame.textContent = (config.mode === 'standard' && config.standardLayout === 'random')
+          ? '再玩一次（新随机阵型）'
+          : '再玩一次（同参数）';
+      }
+
       syncPlayerNameInputs();
+      resetGlobalNameHint();
       refreshGlobalLeaderboardUI(GlobalLeaderboard.getState());
       elModalResult.classList.remove('hidden');
     }
@@ -5014,6 +5065,20 @@
       });
     }
 
+    function restartCurrentMatch() {
+      elModalResult.classList.add('hidden');
+      if (config.mode === 'standard' && config.standardLayout === 'random') {
+        applyLayoutToSetup(generateRandomLayout(), false);
+        startRescueFromSetup();
+        return;
+      }
+      if (isSetupComplete()) {
+        startRescueFromSetup();
+      } else {
+        enterSetupMode();
+      }
+    }
+
     // 暂停与恢复按钮
     if (elBtnPause) {
       elBtnPause.addEventListener('mousedown', (e) => e.preventDefault());
@@ -5022,7 +5087,7 @@
     document.getElementById('btn-resume-game').addEventListener('click', () => setPaused(false));
     document.getElementById('btn-pause-restart').addEventListener('click', () => {
       setPaused(false);
-      startRescueFromSetup();
+      restartCurrentMatch();
     });
     document.getElementById('btn-pause-config').addEventListener('click', () => {
       setPaused(false);
@@ -5037,8 +5102,7 @@
     document.getElementById('btn-back-to-result').addEventListener('click', closeInspectMode);
     document.getElementById('btn-inspect-retry').addEventListener('click', () => {
       closeInspectMode();
-      elModalResult.classList.add('hidden');
-      startRescueFromSetup();
+      restartCurrentMatch();
     });
 
     document.getElementById('btn-open-config').addEventListener('click', () => {
@@ -5052,16 +5116,11 @@
       if (game.phase === 'setup' || !isSetupComplete()) {
         enterSetupMode();
       } else {
-        startRescueFromSetup();
+        restartCurrentMatch();
       }
     });
     document.getElementById('btn-retry-same').addEventListener('click', () => {
-      elModalResult.classList.add('hidden');
-      if (isSetupComplete()) {
-        startRescueFromSetup();
-      } else {
-        enterSetupMode();
-      }
+      restartCurrentMatch();
     });
     document.getElementById('btn-retry-config').addEventListener('click', () => {
       elModalResult.classList.add('hidden');
@@ -5448,12 +5507,7 @@
       if (!elModalResult.classList.contains('hidden')) {
         if (e.code === 'Space' || e.code === 'Enter') {
           e.preventDefault();
-          elModalResult.classList.add('hidden');
-          if (isSetupComplete()) {
-            startRescueFromSetup();
-          } else {
-            enterSetupMode();
-          }
+          restartCurrentMatch();
           return;
         }
       } else if (game.inspectingResult && e.code === 'Escape') {
@@ -5490,7 +5544,7 @@
         if (game.phase === 'setup' || !isSetupComplete()) {
           enterSetupMode();
         } else {
-          startRescueFromSetup();
+          restartCurrentMatch();
         }
       }
     });
